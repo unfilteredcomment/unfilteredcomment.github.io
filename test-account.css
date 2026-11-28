@@ -1,0 +1,24 @@
+.prototype{max-width:920px;padding-top:70px;padding-bottom:90px}
+.prototype h1{font-size:clamp(48px,7vw,72px);margin-bottom:20px}
+.prototype h1 span{color:#738c48}
+.prototype-intro,.prototype-note{color:var(--muted);line-height:1.7;max-width:680px}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:35px}
+.account-card{background:#e9ebdf;padding:32px}
+.account-card h2{font-size:32px;margin-bottom:26px}
+.account-card label{display:block;font-size:13px;font-weight:700;margin:18px 0 7px}
+.account-card label span{font-weight:400;color:var(--muted)}
+.account-card input{width:100%;padding:12px;border:1px solid #aeb8a6;background:#fff;font:inherit}
+.account-card input:focus-visible,button:focus-visible{outline:3px solid #738c48;outline-offset:2px}
+.account-card button{border:0;cursor:pointer;margin-top:24px}
+.account-card button:disabled{opacity:.55;cursor:wait}
+.message{padding:14px 18px;background:#e5ebd7;line-height:1.5;margin:24px 0}
+.message.error{background:#f9e3dd;color:#792c20}
+.dashboard{margin-top:35px}
+.dashboard dl{margin:0}
+.dashboard dl div{display:grid;grid-template-columns:160px 1fr;border-top:1px solid #c6ccbb;padding:15px 0;gap:12px}
+.dashboard dt{font-weight:700}
+.dashboard dd{margin:0;overflow-wrap:anywhere}
+.dashboard-actions{display:flex;gap:12px;flex-wrap:wrap}
+.button-outline{background:transparent;border:1px solid var(--ink)!important}
+.prototype-note{font-size:13px;margin:25px 0 0}
+@media(max-width:650px){.form-grid{grid-template-columns:1fr}.prototype{padding-top:45px}.dashboard dl div{grid-template-columns:1fr;gap:5px}}

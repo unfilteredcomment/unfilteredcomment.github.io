@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Local account prototype — UnfilteredComment</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="test-account.css">
+  <script src="test-account.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">U<span>.</span></span><span>Unfiltered<span class="brand-light">Comment</span></span></a>
+      <a class="header-link" href="index.html">Back to the site ↗</a>
+    </div>
+  </header>
+  <main class="container prototype">
+    <p class="section-label">LOCAL TEST ONLY</p>
+    <h1>Account prototype<span>.</span></h1>
+    <p class="prototype-intro">Connect to the local token-system API to test registration, sign-in, and wallet status. Use test credentials only. Payments and real memberships are not enabled here.</p>
+    <p id="environment-error" class="message error" role="alert" hidden>This prototype only runs from an HTTP server on localhost or 127.0.0.1.</p>
+    <div id="account-app" hidden>
+      <p id="message" class="message" role="status" aria-live="polite" hidden></p>
+      <div id="auth-forms" class="form-grid">
+        <form id="login-form" class="account-card">
+          <h2>Sign in</h2>
+          <label for="login-email">Email</label>
+          <input id="login-email" name="email" type="email" autocomplete="email" required maxlength="255">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+          <button class="button button-dark" type="submit">Sign in <span aria-hidden="true">↗</span></button>
+        </form>
+        <form id="register-form" class="account-card">
+          <h2>Create a test account</h2>
+          <label for="register-username">Username</label>
+          <input id="register-username" name="username" autocomplete="username" required maxlength="100">
+          <label for="register-email">Email</label>
+          <input id="register-email" name="email" type="email" autocomplete="email" required maxlength="255">
+          <label for="register-password">Password <span>(at least 8 characters, at most 72 UTF-8 bytes)</span></label>
+          <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8">
+          <button class="button button-dark" type="submit">Create account <span aria-hidden="true">↗</span></button>
+        </form>
+      </div>
+      <section id="dashboard" class="account-card dashboard" aria-labelledby="dashboard-title" hidden>
+        <h2 id="dashboard-title">Your test account</h2>
+        <dl>
+          <div><dt>Username</dt><dd id="username"></dd></div>
+          <div><dt>Email</dt><dd id="email"></dd></div>
+          <div><dt>Token balance</dt><dd id="balance"></dd></div>
+          <div><dt>Membership</dt><dd id="membership"></dd></div>
+        </dl>
+        <div class="dashboard-actions">
+          <button id="refresh" class="button button-dark" type="button">Refresh balance</button>
+          <button id="logout" class="button button-outline" type="button">Sign out</button>
+        </div>
+        <p class="prototype-note">Your session stays in this page’s memory only and is cleared when you reload or sign out.</p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
