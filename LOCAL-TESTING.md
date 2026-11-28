@@ -38,3 +38,8 @@ Run the prototype's focused checks with `node --test test-account.test.js`.
   approvals, safe recovery from interrupted purchases, and production sessions.
 - Complete production authentication, abuse prevention, privacy, moderation, and
   payment testing before collecting real user information or money.
+- Stripe Identity, 21+ eligibility, temporary ID-photo processing, portrait
+  approval/review and purchase/participation gates are not implemented. Do not
+  publish this prototype or accept real payments. Review timing and the
+  no-refund policy must not be presented as an operational service before the
+  review workflow exists.
