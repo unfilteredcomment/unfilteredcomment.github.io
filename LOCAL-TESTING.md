@@ -1,7 +1,8 @@
 # Local account prototype
 
 This branch contains a local-only prototype for registration, sign-in, and wallet
-status. It calls the canonical `unfilteredcomment/token-system-api` directly; the
+status and article discussions. It calls the canonical `unfilteredcomment/token-system-api`
+`launch-integration` branch directly; the
 Python `token-system` gateway is only for compatibility clients. The prototype
 does not provide checkout, billing, article discussions, or production login.
 Sessions are held in page memory and disappear on reload or sign-out.
@@ -12,7 +13,9 @@ Sessions are held in page memory and disappear on reload or sign-out.
    or enter real credentials.
 2. From this website directory, run `python3 -m http.server 8000 --bind 127.0.0.1`.
 3. Visit `http://127.0.0.1:8000/test-account.html`. Create a test account, sign
-   out, sign in, and refresh the balance.
+   out, sign in, and refresh the balance. Article submission and commenting require
+   an active test membership and tokens, provisioned using the API's test payment
+   workflow. Article URLs and comments are public to anyone who can reach the test API.
 4. Stop the local web server and test stack when finished. Do not remove any
    existing database volumes unless you know they contain only disposable data.
 
@@ -27,12 +30,11 @@ Run the prototype's focused checks with `node --test test-account.test.js`.
 
 - Deploy and secure an HTTPS API and PostgreSQL instance; configure the website's
   allowed origin, secrets, backups, monitoring, and recovery.
-- Decide the product's membership terms. The supplied website copy says 2,500
-  tokens per year, while the API grants 3,000; approval reward splits also differ.
-- Implement and verify paid renewal billing before enabling auto-renew: the API's
-  renewal job currently extends membership and grants tokens without charging.
-- Implement article-linked discussions and read/list endpoints. The current API
-  creates posts and comments but does not connect comments to article posts or
-  expose a discussion feed.
+- The launch-integration API grants 3,000 tokens per paid membership year,
+  requires manual renewals, and splits 1-token approvals 75% to the author and
+  25% to the fund. Its migration disables old auto-renew flags; historical
+  unpaid renewals still require a separate financial audit.
+- Complete the production website integration, including checkout, replies,
+  approvals, safe recovery from interrupted purchases, and production sessions.
 - Complete production authentication, abuse prevention, privacy, moderation, and
   payment testing before collecting real user information or money.

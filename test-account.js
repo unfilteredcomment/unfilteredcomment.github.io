@@ -13,11 +13,16 @@
   const message = byId('message');
   const forms = byId('auth-forms');
   const dashboard = byId('dashboard');
+  const discussions = byId('discussions');
   const login = byId('login-form');
   const register = byId('register-form');
   let token = null;
   let user = null;
   let busy = false;
+  let selectedPost = null;
+  let articleCursor = null;
+  let commentCursor = null;
+  let commentAttempt = null;
 
   byId('account-app').hidden = false;
 
@@ -38,6 +43,10 @@
     login.reset();
     register.reset();
     dashboard.hidden = true;
+    discussions.hidden = true;
+    byId('thread').hidden = true;
+    selectedPost = null;
+    commentAttempt = null;
     forms.hidden = false;
   }
 
@@ -57,6 +66,7 @@
     if (!response.ok) {
       const error = new Error(typeof body.error === 'string' ? body.error : `API request failed (HTTP ${response.status}).`);
       error.status = response.status;
+      error.details = body;
       throw error;
     }
     return body;
@@ -73,6 +83,75 @@
     byId('membership').textContent = wallet.membership.membership_active ? 'Active' : 'Not active';
     forms.hidden = true;
     dashboard.hidden = false;
+    discussions.hidden = false;
+  }
+
+  function authHeaders() {
+    return { Authorization: `Bearer ${token}` };
+  }
+
+  async function loadArticles(append = false) {
+    const data = await request(`/api/posts${append && articleCursor ? `?before=${articleCursor}` : ''}`);
+    if (!Array.isArray(data.posts)) throw new Error('The API returned an unexpected article list.');
+    const list = byId('article-list');
+    if (!append) list.replaceChildren();
+    for (const post of data.posts) {
+      const item = document.createElement('div');
+      item.className = 'article-item';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button button-outline';
+      button.textContent = post.source_url;
+      button.addEventListener('click', () => selectArticle(post.post_id));
+      item.append(button);
+      list.append(item);
+    }
+    articleCursor = data.next_before;
+    byId('more-articles').hidden = !articleCursor;
+    if (!append && data.posts.length === 0) list.textContent = 'No articles yet.';
+  }
+
+  async function selectArticle(id) {
+    if (busy) return;
+    setBusy(true);
+    showMessage('');
+    selectedPost = id;
+    commentAttempt = null;
+    byId('comment-form').reset();
+    byId('thread').hidden = true;
+    try {
+      await loadComments();
+    } catch (error) {
+      showMessage(error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function loadComments(append = false) {
+    const data = await request(`/api/posts/${encodeURIComponent(selectedPost)}/comments${append && commentCursor ? `?after=${commentCursor}` : ''}`);
+    if (!Array.isArray(data.comments)) throw new Error('The API returned an unexpected discussion.');
+    const source = new URL(data.post.source_url);
+    if (!['http:', 'https:'].includes(source.protocol)) throw new Error('The API returned an invalid source URL.');
+    const sourceLink = byId('thread-url');
+    sourceLink.href = source.href;
+    sourceLink.textContent = source.href;
+    const list = byId('comment-list');
+    if (!append) list.replaceChildren();
+    for (const comment of data.comments) {
+      const item = document.createElement('div');
+      item.className = 'comment-item';
+      const author = document.createElement('small');
+      author.textContent = `${comment.user.username}${comment.parent_comment_id ? ` · reply to #${comment.parent_comment_id}` : ''}`;
+      const content = document.createElement('p');
+      content.textContent = comment.content;
+      item.append(author, content);
+      list.append(item);
+    }
+    commentCursor = data.next_after;
+    byId('more-comments').hidden = !commentCursor;
+    if (!append && data.comments.length === 0) list.textContent = 'No comments yet.';
+    byId('thread').hidden = false;
   }
 
   async function authenticate(event, form, path) {
@@ -109,6 +188,13 @@
     } finally {
       setBusy(false);
     }
+    if (token) {
+      try {
+        await loadArticles();
+      } catch (error) {
+        showMessage(`Signed in, but articles could not be loaded. ${error.message}`, true);
+      }
+    }
   }
 
   login.addEventListener('submit', event => authenticate(event, login, '/api/auth/login'));
@@ -130,5 +216,68 @@
   byId('logout').addEventListener('click', () => {
     signOut();
     showMessage('Signed out.');
+  });
+
+  byId('article-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    showMessage('');
+    let created = false;
+    try {
+      const data = await request('/api/posts', { method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source_url: byId('article-url').value }) });
+      created = true;
+      byId('article-form').reset();
+      await loadArticles();
+      selectedPost = data.post.post_id;
+      await loadComments();
+      await refresh();
+      showMessage('Article added.');
+    } catch (error) {
+      if (error.status === 401) signOut();
+      showMessage(created ? `Article added, but the display could not be refreshed. ${error.message}` : error.details?.existing_post_id
+        ? `This article already exists. Find it in the article list (ID ${error.details.existing_post_id}).`
+        : error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  });
+
+  byId('comment-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (busy || !selectedPost) return;
+    const body = JSON.stringify({ content: byId('comment-content').value, post_id: selectedPost });
+    if (!commentAttempt || commentAttempt.body !== body) commentAttempt = { body, key: crypto.randomUUID() };
+    setBusy(true);
+    showMessage('');
+    let posted = false;
+    try {
+      await request('/api/comments', { method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json', 'Idempotency-Key': commentAttempt.key },
+        body });
+      posted = true;
+      commentAttempt = null;
+      byId('comment-form').reset();
+      await loadComments();
+      await refresh();
+      showMessage('Comment posted.');
+    } catch (error) {
+      if (error.status === 401) signOut();
+      showMessage(posted ? `Comment posted, but the display could not be refreshed. ${error.message}` : error.message, true);
+    } finally {
+      setBusy(false);
+    }
+  });
+  byId('more-articles').addEventListener('click', async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await loadArticles(true); } catch (error) { showMessage(error.message, true); } finally { setBusy(false); }
+  });
+  byId('more-comments').addEventListener('click', async () => {
+    if (busy) return;
+    setBusy(true);
+    try { await loadComments(true); } catch (error) { showMessage(error.message, true); } finally { setBusy(false); }
   });
 })();

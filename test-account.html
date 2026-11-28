@@ -56,6 +56,29 @@
         </div>
         <p class="prototype-note">Your session stays in this page’s memory only and is cleared when you reload or sign out.</p>
       </section>
+      <section id="discussions" class="account-card dashboard" aria-labelledby="discussions-title" hidden>
+        <h2 id="discussions-title">Article discussions</h2>
+        <p class="prototype-note">Test content is visible to anyone who can access the test API. Use test data only.</p>
+        <form id="article-form">
+          <label for="article-url">Article URL</label>
+          <input id="article-url" name="source_url" type="url" required maxlength="2048" placeholder="https://example.com/article">
+          <button class="button button-dark" type="submit">Add article ↗</button>
+        </form>
+        <h3>Recent articles</h3>
+        <div id="article-list"></div>
+        <button id="more-articles" class="button button-outline" type="button" hidden>Load more articles</button>
+        <section id="thread" aria-labelledby="thread-title" hidden>
+          <h3 id="thread-title">Discussion</h3>
+          <p><a id="thread-url" target="_blank" rel="noopener noreferrer"></a></p>
+          <div id="comment-list"></div>
+          <button id="more-comments" class="button button-outline" type="button" hidden>Load more comments</button>
+          <form id="comment-form">
+            <label for="comment-content">Add a comment (2 tokens)</label>
+            <textarea id="comment-content" name="content" required maxlength="10000" rows="4"></textarea>
+            <button class="button button-dark" type="submit">Post comment ↗</button>
+          </form>
+        </section>
+      </section>
     </div>
   </main>
 </body>
