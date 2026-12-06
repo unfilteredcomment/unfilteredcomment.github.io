@@ -1,0 +1,81 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ApiError, createApiClient } from '../api-client.mjs';
+
+function fixture(status = 200, body = '{"ok":true}') {
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push({ url, ...options });
+    return { status, ok: status >= 200 && status < 300, text: async () => body };
+  };
+  return { calls, api: createApiClient('https://api.example.com', { fetch }) };
+}
+
+test('public calls omit credentials and authenticated calls require a token', async () => {
+  const { api, calls } = fixture();
+  await api.posts.list({ before: '9007199254740993' });
+  assert.equal(calls[0].url, 'https://api.example.com/api/posts/?before=9007199254740993');
+  assert.equal(calls[0].headers.Authorization, undefined);
+  await assert.rejects(api.wallet.balance(), /Authentication token required/);
+  api.setToken('session-token');
+  await api.wallet.balance();
+  assert.equal(calls[1].headers.Authorization, 'Bearer session-token');
+  assert.equal(calls[1].credentials, 'omit');
+  assert.equal(calls[1].redirect, 'error');
+  api.setToken(null);
+  await assert.rejects(api.wallet.balance(), /Authentication token required/);
+});
+
+test('mutation calls send the correct body and caller-supplied idempotency key', async () => {
+  const { api, calls } = fixture();
+  api.setToken('session-token');
+  const body = { post_id: '123', content: 'hello' };
+  await api.comments.create(body, 'action-1');
+  await api.comments.create(body, 'action-1');
+  assert.equal(calls[0].url, 'https://api.example.com/api/comments/');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].headers['Idempotency-Key'], 'action-1');
+  assert.equal(calls[0].headers['Content-Type'], 'application/json');
+  assert.equal(calls[0].body, JSON.stringify(body));
+  assert.deepEqual(calls[0], calls[1]);
+  assert.throws(() => api.comments.create(body), /Idempotency key/);
+});
+
+test('routes encode valid IDs and reject unsafe or imprecise inputs', async () => {
+  const { api, calls } = fixture();
+  await api.posts.comments('123', { after: '456' });
+  assert.equal(calls[0].url, 'https://api.example.com/api/posts/123/comments?after=456');
+  assert.throws(() => api.posts.comments('../admin'), /IDs/);
+  assert.throws(() => api.posts.comments(123), /IDs/);
+  assert.throws(() => createApiClient('http://api.example.com'), /HTTPS/);
+  assert.throws(() => createApiClient('https://api.example.com/path'), /origin/);
+  assert.doesNotThrow(() => createApiClient('http://localhost:3000'));
+});
+
+test('HTTP errors include server status and body; invalid responses fail explicitly', async () => {
+  const { api } = fixture(409, '{"error":"Duplicate"}');
+  await assert.rejects(api.health(), error =>
+    error instanceof ApiError && error.status === 409 && error.message === 'Duplicate');
+  await assert.rejects(fixture(502, 'Bad gateway').api.health(), /invalid JSON \(502\)/);
+});
+
+test('admin changes and purchase calls use their defined routes', async () => {
+  const { api, calls } = fixture();
+  api.setToken('session-token');
+  await api.admin.setPaymentProviderEnabled('stripe', true);
+  await api.transactions.create({ purchase_type: 'membership' }, 'purchase-1');
+  assert.equal(calls[0].url, 'https://api.example.com/api/admin/payment-providers/stripe/enabled');
+  assert.equal(calls[0].body, '{"enabled":true}');
+  assert.equal(calls[1].url, 'https://api.example.com/api/transactions/create');
+  assert.equal(calls[1].headers['Idempotency-Key'], 'purchase-1');
+});
+
+test('payment provider health checks use public endpoints', async () => {
+  const { api, calls } = fixture();
+  await api.stripeHealth();
+  await api.internalPaymentHealth();
+  assert.equal(calls[0].url, 'https://api.example.com/api/stripe/health');
+  assert.equal(calls[1].url, 'https://api.example.com/api/internal-payments/health');
+  assert.equal(calls[0].headers.Authorization, undefined);
+  assert.equal(calls[1].headers.Authorization, undefined);
+});

@@ -1,0 +1,48 @@
+# API client
+
+`api-client.mjs` provides browser calls for the token-system API's public,
+authenticated and administrator routes. It does not activate the website's
+features or configure a deployment. Deploy the API first and use its verified
+HTTPS origin; localhost HTTP is permitted for development.
+
+```js
+import { createApiClient } from './api-client.mjs';
+
+const api = createApiClient('https://YOUR-API-ORIGIN');
+const { posts } = await api.posts.list();
+const session = await api.auth.login({ email, password });
+api.setToken(session.token);
+const balance = await api.wallet.balance();
+
+// Keep this key with the action and reuse it for retries of the same request.
+const actionKey = crypto.randomUUID();
+await api.comments.create({ post_id: '123', content: 'A perspective' }, actionKey);
+api.setToken(null); // sign out
+```
+
+The client holds the bearer token in memory only. Never put API, database or
+payment-provider secrets in the static site. API authorization remains
+server-enforced; admin calls require an administrator account.
+
+IDs and pagination cursors must be positive decimal **strings**, not JavaScript
+numbers. Monetary values and token amounts should also be passed as decimal
+strings. Calls return the server's JSON; HTTP errors throw `ApiError` with
+`status` and `body`, while network errors are propagated.
+
+`comments.create`, `comments.approve`, `posts.requestRemoval`,
+`wallet.consume`, and `transactions.create` require a caller-supplied
+idempotency key. Retain the same key and payload when retrying an uncertain
+result; use a new key for a new action. Other writes, including post creation,
+are not protected by an idempotency key, so do not automatically retry them.
+
+The API client exposes `health`, `ready`, `stripeHealth`, `internalPaymentHealth`,
+and the `auth`, `posts`, `comments`,
+`wallet`, `transactions`, `membership`, `profile`, and `admin` groups. See the
+API repository for request and response schemas. Payment callbacks and Stripe
+webhooks are intentionally excluded: they are server-to-server endpoints that
+require provider authentication. Comment removal requests are also excluded
+because the API always returns 410.
+
+The current landing page remains informational; integrating forms, session
+handling, payment redirects, error messages and accessibility is separate work.
+Ensure the deployed API permits the website's origin via CORS.
