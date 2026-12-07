@@ -53,7 +53,16 @@
           <button class="text-button" id="checkout-sign-out" type="button">Sign out</button>
         </div>
         <div class="checkout-payment">
-          <p class="card-kicker">02 / PAYMENT</p>
+          <p class="card-kicker">02 / IDENTITY AND AGE</p>
+          <p class="checkout-note">You must be at least 21. Stripe will check a government ID and a matching selfie. The website does not collect or store those images or your date of birth.</p>
+          <p class="checkout-note" id="identity-status">Sign in to check your verification status.</p>
+          <div class="checkout-actions">
+            <button class="button button-dark" id="identity-start" type="button" disabled>Verify with Stripe <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="identity-check" type="button" disabled>Check verification status</button>
+          </div>
+        </div>
+        <div class="checkout-payment">
+          <p class="card-kicker">03 / PAYMENT</p>
           <p id="checkout-availability" class="checkout-note"></p>
           <div class="checkout-actions">
             <button class="button button-dark" id="checkout-start" type="button" disabled>Continue to Stripe <span aria-hidden="true">↗</span></button>

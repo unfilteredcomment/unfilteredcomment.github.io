@@ -51,7 +51,12 @@ for browser CORS.
 
 ## Membership checkout
 
-`membership.html` signs in or registers an account and creates the fixed
+`membership.html` signs in or registers an account, starts Stripe's hosted
+identity-document and matching-selfie verification, and checks the result with
+the API. A user must be verified as at least 21 before creating a purchase.
+The website does not collect or store the ID, selfie, or date of birth; Stripe
+processes them. Verification sessions are not enabled by the website until the
+launch switch is enabled. After verification, the page creates the fixed
 `membership` purchase through the API. It redirects only to Stripe's hosted
 checkout, never collects payment details, and asks the user to sign in again
 after returning. It verifies the saved transaction with the API; a return URL
@@ -65,17 +70,20 @@ operator before starting another purchase. Internal-provider purchases do not
 have a browser checkout flow and require operator reconciliation.
 
 Checkout is **disabled by default** by the `membership-checkout-enabled` meta tag.
-Do not enable it for real payments until the API's documented identity, age and
-portrait approval launch blockers are implemented and verified. For isolated
+Do not enable it for real payments until the API's documented portrait approval
+launch blocker is implemented and the identity and age controls are verified.
+For isolated
 test-mode validation, point `api-origin` at the test API and set that meta tag to
 `true` on the test site. Configure the API's Stripe test secrets and webhook,
-`WEBSITE_ORIGIN`, and these return URLs (use the actual website origin):
+`WEBSITE_ORIGIN`, `IDENTITY_RETURN_URL`, and these return URLs (use the actual website origin):
 
 ```
 CHECKOUT_SUCCESS_URL=https://YOUR-SITE-ORIGIN/membership.html?checkout=success
 CHECKOUT_CANCEL_URL=https://YOUR-SITE-ORIGIN/membership.html?checkout=cancel
+IDENTITY_RETURN_URL=https://YOUR-SITE-ORIGIN/membership.html?identity=return
 ```
 
-Test a successful and a cancelled payment in Stripe test mode, including webhook
-delivery, return, sign-in, and verification. Deploying this page does not
+Test identity verification, a successful and a cancelled payment in Stripe test
+mode, including signed identity and payment webhook delivery, return, sign-in,
+and verification. Deploying this page does not
 configure the API, Stripe, return URLs, or production infrastructure.
