@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191a18">
   <meta name="description" content="UnfilteredComment is a space for thoughtful, independent commentary on the stories shaping our world.">
+  <meta name="api-origin" content="https://token-system-api.fly.dev">
   <title>UnfilteredComment — Your voice belongs in the conversation</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -19,7 +20,7 @@
         <a href="#explore">Explore</a>
         <a href="#membership">Membership</a>
       </nav>
-      <a class="header-link" href="#membership">The vision <span aria-hidden="true">↗</span></a>
+      <a class="header-link" href="#explore">Explore discussions <span aria-hidden="true">↗</span></a>
     </div>
   </header>
 
@@ -57,20 +58,60 @@
 
     <section class="section steps-section" id="how-it-works">
       <div class="container">
-        <div class="section-heading"><div><p class="section-label">02 / THE IDEA</p><h2>From headline<br>to conversation.</h2></div><p>One story can start a thousand conversations. Here’s how we envision bringing them together.</p></div>
+        <div class="section-heading"><div><p class="section-label">02 / THE IDEA</p><h2>From headline<br>to conversation.</h2></div><p>One story can start a thousand conversations. Browse public discussions below, then sign in to join one.</p></div>
         <div class="steps">
           <article class="step"><span class="step-number">01</span><div class="step-icon" aria-hidden="true">↗</div><h3>Find a story</h3><p>Read something worth talking about? Copy the link to the original article, list, or publication.</p></article>
           <article class="step"><span class="step-number">02</span><div class="step-icon" aria-hidden="true">⌁</div><h3>Connect the source</h3><p>Find an existing discussion or start a new one, anchored to the story that sparked it.</p></article>
           <article class="step"><span class="step-number">03</span><div class="step-icon" aria-hidden="true">“</div><h3>Add your perspective</h3><p>Share your two cents, discover other points of view, and keep the conversation going.</p></article>
         </div>
-        <p class="availability"><span class="dot"></span> This is the intended experience. Article submissions and comments aren’t available on this static site yet.</p>
+        <p class="availability"><span class="dot"></span> Reading discussions is public. Posting and commenting require an account and active membership.</p>
       </div>
     </section>
 
     <section class="section explore" id="explore">
-      <div class="container explore-inner">
-        <div><p class="section-label">03 / EXPLORE</p><h2>Different voices.<br><em>One bigger picture.</em></h2><p>From the headlines of the day to the ideas that make you pause, there’s always another perspective worth hearing.</p></div>
-        <div class="explore-card"><div class="card-top"><span>THE CONVERSATION</span><span>↗</span></div><div class="card-symbol" aria-hidden="true">✳</div><h3>Something worth saying?</h3><p>Community discussions and topic filters are part of the vision and aren’t available here yet.</p><span class="card-tag">COMING SOON</span></div>
+      <div class="container">
+        <div class="section-heading community-heading">
+          <div><p class="section-label">03 / THE CONVERSATION</p><h2>Different voices.<br><em>One bigger picture.</em></h2></div>
+          <p>Read the source, explore the conversation, and add your perspective. Discussions are public; commenting requires an active membership.</p>
+        </div>
+        <div class="community-toolbar">
+          <div>
+            <p class="community-eyebrow">YOUR ACCOUNT</p>
+            <p id="account-status" class="account-status" aria-live="polite">You’re browsing as a guest.</p>
+          </div>
+          <div class="account-actions">
+            <button class="button button-light" id="sign-in-button" type="button">Sign in</button>
+            <button class="button button-outline" id="register-button" type="button">Create account</button>
+            <button class="button button-outline" id="sign-out-button" type="button" hidden>Sign out</button>
+          </div>
+        </div>
+        <form class="auth-form" id="auth-form" hidden>
+          <div class="auth-form-heading">
+            <div><p class="community-eyebrow" id="auth-mode-label">ACCOUNT</p><h3 id="auth-title">Sign in</h3></div>
+            <button class="icon-button" id="close-auth-button" type="button" aria-label="Close account form">×</button>
+          </div>
+          <label id="username-field" hidden>Username
+            <input name="username" autocomplete="username" maxlength="100">
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" maxlength="255" required>
+          </label>
+          <label>Password
+            <input name="password" type="password" autocomplete="current-password" minlength="8" maxlength="72" required>
+          </label>
+          <div class="auth-actions">
+            <button class="button button-light" id="auth-submit" type="submit">Sign in</button>
+            <button class="text-button" id="switch-auth-mode" type="button">Create an account</button>
+          </div>
+          <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
+          <p class="form-note">Your sign-in token stays in memory in this tab and is cleared when you sign out or close the page.</p>
+        </form>
+        <div class="discussion-heading">
+          <div><p class="community-eyebrow">PUBLIC DISCUSSIONS</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite">Loading discussions…</p></div>
+          <button class="button button-outline" id="refresh-discussions" type="button">Refresh</button>
+        </div>
+        <div class="discussion-list" id="discussion-list" aria-live="polite"></div>
+        <button class="button button-outline load-more" id="load-more-discussions" type="button" hidden>Load more discussions</button>
       </div>
     </section>
 
@@ -85,12 +126,13 @@
             <div><span>03</span><div><h3>A community pool</h3><p>A proposed shared “Slush Fund” would support future community rewards and experiments.</p></div></div>
           </div>
         </div>
-        <p class="membership-note">Membership, payments, tokens, rewards, and the community pool are not available on this website yet.</p>
+        <p class="membership-note">The API requires active annual membership and an available token balance to submit comments. Membership payment checkout is not part of this page.</p>
       </div>
     </section>
 
     <section class="closing"><div class="container closing-inner"><div><p class="section-label">THE CONVERSATION IS ONLY BEGINNING</p><h2>Read the story.<br><em>Bring your perspective.</em></h2></div><a class="button button-light" href="#top">Back to the top <span aria-hidden="true">↑</span></a></div></section>
   </main>
   <footer><div class="container footer-inner"><a class="brand footer-brand" href="#top"><span class="brand-mark" aria-hidden="true">U<span>.</span></span><span>Unfiltered<span class="brand-light">Comment</span></span></a><p>Always open, speech never sleeps. <span>Planet Earth.</span></p><a href="#top">Back to top ↑</a></div></footer>
+  <script type="module" src="site.js"></script>
 </body>
 </html>
