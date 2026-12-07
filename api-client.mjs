@@ -87,7 +87,18 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
     },
     posts: {
       list: ({ before } = {}) => publicGet(`/api/posts/${page('before', before)}`),
-      comments: (postId, { after } = {}) => publicGet(`/api/posts/${id(postId)}/comments${page('after', after)}`),
+      get: postId => publicGet(`/api/posts/${id(postId)}`),
+      search: body => write('POST', '/api/posts/search', body),
+      comments: (postId, { after, scope = 'all' } = {}) => {
+        if (!['county', 'state', 'region', 'country', 'all'].includes(scope)) {
+          throw new TypeError('Invalid comment scope');
+        }
+        const query = new URLSearchParams();
+        if (after !== undefined) query.set('after', id(after));
+        if (scope !== 'all') query.set('scope', scope);
+        const path = `/api/posts/${id(postId)}/comments${query.size ? `?${query}` : ''}`;
+        return scope === 'all' ? publicGet(path) : get(path);
+      },
       create: body => write('POST', '/api/posts/', body),
       requestRemoval: (postId, reason, idempotencyKey) =>
         write('POST', `/api/posts/${id(postId)}/removal-request`, { reason }, key(idempotencyKey))
@@ -114,6 +125,8 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
     },
     profile: {
       get: () => get('/api/profile/'),
+      location: () => get('/api/profile/location'),
+      setLocation: zip_code => write('PATCH', '/api/profile/location', { zip_code }),
       setDisplayName: display_name => write('PATCH', '/api/profile/display-name', { display_name })
     },
     admin: {

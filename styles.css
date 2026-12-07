@@ -156,6 +156,20 @@ footer p span{margin-left:10px}
 .comment-form-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .comment-cost{color:#c1c9b9;font-size:12px}
 .load-more{margin-top:18px}
+.article-tools{margin:24px 0;padding:24px;background:#30382f;border:1px solid #56604f}
+.article-tools[hidden],.article-tools [hidden]{display:none}
+.article-tools h3{margin:0 0 12px}
+.article-tools>p{font-size:14px;line-height:1.6;color:#e3e8dc}
+.article-tools label,.comment-scope{display:grid;gap:8px;margin:16px 0 10px;font-size:13px;font-weight:700}
+.article-tools input,.article-tools textarea,.comment-scope select{width:100%;padding:13px;border:1px solid #8b9580;background:#f8f8f1;color:var(--ink);font:inherit}
+.article-tools textarea{resize:vertical}
+.article-tools :is(input,textarea,button):focus-visible,.comment-scope select:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.article-search-row{display:flex;gap:12px;flex-wrap:wrap}
+.article-search-row input{flex:1;min-width:180px;border-radius:28px}
+#article-submit-form,#location-form{margin-top:24px;padding-top:20px;border-top:1px solid #56604f}
+.comment-scope{max-width:320px}
+.discussion-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;color:#f6f5ee}
+.discussion-card:focus{outline:2px solid var(--lime);outline-offset:3px}
 @media(max-width:600px){.community-toolbar,.discussion-card-header{align-items:start;flex-direction:column}.community-toolbar{padding:20px}.source-link{max-width:100%;text-align:left}.discussion-card{padding:18px}.discussion-heading{align-items:start}.account-actions{width:100%}.account-actions .button{flex:1;justify-content:center}}
 .checkout-back{margin-left:auto}
 .checkout-main{padding:80px 0 100px;min-height:75vh}
