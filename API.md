@@ -83,6 +83,7 @@ CHECKOUT_CANCEL_URL=https://YOUR-SITE-ORIGIN/membership.html?checkout=cancel
 IDENTITY_RETURN_URL=https://YOUR-SITE-ORIGIN/membership.html?identity=return
 ```
 
-Test a successful and a cancelled payment in Stripe test mode, including webhook
-delivery, return, sign-in, and verification. Deploying this page does not
+Test identity verification, a successful and a cancelled payment in Stripe test
+mode, including signed identity and payment webhook delivery, return, sign-in,
+and verification. Deploying this page does not
 configure the API, Stripe, return URLs, or production infrastructure.
