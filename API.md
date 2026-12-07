@@ -21,6 +21,47 @@ await api.comments.create({ post_id: '123', content: 'A perspective' }, actionKe
 api.setToken(null); // sign out
 ```
 
+## Find, submit, and filter discussions
+
+Verified users see the article search on the home page after signing in. Paste a URL
+or article excerpt; matches open the existing discussion (`#post=POST_ID`). If there is
+no match, include 40–20,000 characters of article text and submit. The page searches
+the final payload again and passes the account/input-bound, short-lived `search_token`
+to `posts.create`. The API rechecks duplicates in the creation transaction. Only this
+unique submission can earn the new-post reward, and only while the administrator's
+reward toggle is enabled. Creation still requires active membership. Removed articles
+cannot be resubmitted for another reward.
+
+```js
+const body = { source_url: 'https://example.com/story', content: articleText };
+const search = await api.posts.search(body);
+if (search.can_submit) {
+  await api.posts.create({ ...body, search_token: search.search_token });
+} else {
+  const { post } = await api.posts.get(search.existing_post_id);
+}
+await api.profile.setLocation('10001'); // optional, self-reported U.S. ZIP
+await api.posts.comments('123', { scope: 'county' });
+await api.profile.setLocation(null); // remove saved area
+```
+
+Matching compares normalized URLs and literal, case/whitespace-normalized text
+containment (including Unicode compatibility normalization). The API does not fetch
+remote articles: legacy URL-only submissions and non-overlapping excerpts cannot be
+matched by unseen text. Paste as much article text as possible.
+
+Each discussion has County, State, Region, Country, and All filters. All remains public
+and includes comments without saved locations. Other scopes require a verified account
+and an optional U.S. ZIP entered after signup. Initial coverage is the 50 states and DC;
+regions are the four Census regions. The server derives an approximate primary county,
+state, region and US country. ZIPs can cross county boundaries. Only those coarse areas
+are saved, not the ZIP, and none are exposed alongside public comments. Location is
+self-reported, can be removed, and is never imported from Stripe ID documents or used
+as proof of residence. Filtering uses authors' current saved areas.
+
+Deploy the companion API and its location migration before deploying this website.
+No Stripe configuration or additional identity-document fields are needed.
+
 The client holds the bearer token in memory only. Never put API, database or
 payment-provider secrets in the static site. API authorization remains
 server-enforced; admin calls require an administrator account.

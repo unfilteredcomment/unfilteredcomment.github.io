@@ -15,7 +15,18 @@ const loadMoreButton = document.querySelector('#load-more-discussions');
 const signInButton = document.querySelector('#sign-in-button');
 const registerButton = document.querySelector('#register-button');
 const signOutButton = document.querySelector('#sign-out-button');
-const state = { authMode: 'login', user: null, posts: [], nextBefore: null, loadingMore: false };
+const articleTools = document.querySelector('#article-tools');
+const searchForm = document.querySelector('#article-search-form');
+const submitForm = document.querySelector('#article-submit-form');
+const articleQuery = document.querySelector('#article-query');
+const articleText = document.querySelector('#article-text');
+const articleMessage = document.querySelector('#article-message');
+const locationForm = document.querySelector('#location-form');
+const locationMessage = document.querySelector('#location-message');
+const state = {
+  authMode: 'login', user: null, posts: [], nextBefore: null, loadingMore: false,
+  location: null, search: null, session: 0, searchVersion: 0
+};
 
 function message(element, value, kind = '') {
   element.textContent = value;
@@ -63,7 +74,13 @@ function openAuthForm(mode) {
 }
 
 function updateAccount() {
+  state.session++;
+  resetSearch();
+  state.location = null;
+  document.querySelector('#location-zip').value = '';
+  message(locationMessage, '');
   const signedIn = Boolean(state.user);
+  articleTools.hidden = !state.user?.identity_verified;
   signInButton.hidden = signedIn;
   registerButton.hidden = signedIn;
   signOutButton.hidden = !signedIn;
@@ -75,8 +92,148 @@ function updateAccount() {
       ? 'Active membership'
       : 'Active membership required to comment';
     accountStatus.textContent = `Signed in as ${state.user.username}. ${membership}.`;
+    if (!state.user.identity_verified) accountStatus.textContent += ' Complete identity verification on the membership page to submit articles.';
   }
   renderDiscussions();
+  if (!articleTools.hidden) loadLocation();
+}
+
+function resetSearch() {
+  state.searchVersion++;
+  state.search = null;
+  submitForm.hidden = true;
+  articleText.value = '';
+  message(articleMessage, '');
+}
+
+function locationSummary() {
+  return state.location
+    ? `Self-reported area: ${state.location.county}, ${state.location.state}; ${state.location.region}; ${state.location.country}.`
+    : 'No location saved. All comments remain available.';
+}
+
+async function loadLocation() {
+  const session = state.session;
+  try {
+    const result = await api.profile.location();
+    if (session !== state.session) return;
+    state.location = result.location;
+    message(locationMessage, locationSummary());
+    renderDiscussions();
+  } catch (error) {
+    if (session === state.session) message(locationMessage, errorText(error), 'error');
+  }
+}
+
+async function saveLocation(zip) {
+  const session = state.session;
+  const buttons = locationForm.querySelectorAll('button');
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    const result = await api.profile.setLocation(zip);
+    if (session !== state.session) return;
+    state.location = result.location;
+    document.querySelector('#location-zip').value = '';
+    message(locationMessage, locationSummary(), 'success');
+    renderDiscussions();
+  } catch (error) {
+    if (session === state.session) message(locationMessage, errorText(error), 'error');
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+async function openDiscussion(postId) {
+  const { post } = await api.posts.get(postId);
+  if (!state.posts.some(item => item.post_id === postId)) state.posts.unshift(post);
+  renderDiscussions();
+  history.replaceState(null, '', `#post=${postId}`);
+  const card = document.getElementById(`post-${postId}`);
+  card.focus();
+  card.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  card.querySelector('.discussion-toggle').click();
+}
+
+async function searchArticle(event) {
+  event.preventDefault();
+  resetSearch();
+  const version = state.searchVersion;
+  const session = state.session;
+  const query = articleQuery.value.trim();
+  const body = /^https?:\/\//i.test(query) ? { source_url: query } : { content: query };
+  const button = document.querySelector('#article-search-button');
+  button.disabled = true;
+  message(articleMessage, 'Checking existing articles...');
+  try {
+    const result = await api.posts.search(body);
+    if (version !== state.searchVersion || session !== state.session) return;
+    if (result.existing_post_id) {
+      await openDiscussion(result.existing_post_id);
+      message(articleMessage, 'This article already has a discussion. You have been taken to it.');
+      return;
+    }
+    state.search = body;
+    articleText.value = body.content || '';
+    submitForm.hidden = false;
+    message(articleMessage, 'No match found. Include article text below; we will check again before creating a post.');
+    articleText.focus();
+  } catch (error) {
+    if (version === state.searchVersion && session === state.session) {
+      message(articleMessage, errorText(error), 'error');
+    }
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function submitArticle(event) {
+  event.preventDefault();
+  if (!state.search) return;
+  const session = state.session;
+  const version = state.searchVersion;
+  const body = { ...state.search, content: articleText.value.trim() };
+  const button = document.querySelector('#article-submit-button');
+  const searchButton = document.querySelector('#article-search-button');
+  button.disabled = true;
+  searchButton.disabled = true;
+  articleQuery.disabled = true;
+  articleText.disabled = true;
+  message(articleMessage, 'Rechecking article and submitting...');
+  try {
+    const search = await api.posts.search(body);
+    if (session !== state.session || version !== state.searchVersion) return;
+    if (search.existing_post_id) {
+      await openDiscussion(search.existing_post_id);
+      submitForm.hidden = true;
+      message(articleMessage, 'A matching discussion already exists. Continue there; no new-post reward was issued.');
+      return;
+    }
+    const result = await api.posts.create({ ...body, search_token: search.search_token });
+    if (session !== state.session) return;
+    resetSearch();
+    await openDiscussion(result.post.post_id);
+    message(articleMessage, result.post.reward_awarded
+      ? `New article posted. ${result.post.reward_tokens} reward tokens awarded.`
+      : 'New article posted. New-post rewards are currently disabled.', 'success');
+  } catch (error) {
+    if (session !== state.session) return;
+    if (error instanceof ApiError && error.status === 409 && error.body.existing_post_id) {
+      try {
+        await openDiscussion(error.body.existing_post_id);
+        resetSearch();
+        message(articleMessage, 'Another member submitted this article first. Continue in the existing discussion.');
+      } catch (navigationError) {
+        message(articleMessage, errorText(navigationError), 'error');
+      }
+    } else {
+      message(articleMessage, errorText(error), 'error');
+    }
+  } finally {
+    button.disabled = false;
+    searchButton.disabled = false;
+    articleQuery.disabled = false;
+    articleText.disabled = false;
+  }
 }
 
 async function submitAuth(event) {
@@ -122,23 +279,30 @@ function renderComment(comment) {
 }
 
 async function loadComments(postId, commentsArea, { append = false, after } = {}) {
+  const version = String(Number(commentsArea.dataset.requestVersion || 0) + 1);
+  commentsArea.dataset.requestVersion = version;
+  const scope = commentsArea.querySelector('select').value;
   const status = commentsArea.querySelector('.comment-status');
+  const more = commentsArea.querySelector('.load-more-comments');
+  more.disabled = true;
   message(status, 'Loading comments…');
   try {
-    const result = await api.posts.comments(postId, { after });
+    const result = await api.posts.comments(postId, { after, scope });
+    if (commentsArea.dataset.requestVersion !== version || !commentsArea.isConnected) return;
     const list = commentsArea.querySelector('.comment-list');
     if (!append) list.replaceChildren();
     if (!result.comments.length && !append) {
-      list.append(element('p', 'empty-comments', 'No comments yet. Start the conversation.'));
+      list.append(element('p', 'empty-comments', 'No comments in this scope yet. Try All or start the conversation.'));
     } else {
       for (const comment of result.comments) list.append(renderComment(comment));
     }
     commentsArea.dataset.nextAfter = result.next_after || '';
-    const more = commentsArea.querySelector('.load-more-comments');
     more.hidden = !result.next_after;
     message(status, '');
   } catch (error) {
-    message(status, errorText(error), 'error');
+    if (commentsArea.dataset.requestVersion === version) message(status, errorText(error), 'error');
+  } finally {
+    if (commentsArea.dataset.requestVersion === version) more.disabled = false;
   }
 }
 
@@ -195,22 +359,46 @@ function addCommentForm(postId, commentsArea) {
 
 function discussionCard(post) {
   const card = element('article', 'discussion-card');
+  card.id = `post-${post.post_id}`;
+  card.tabIndex = -1;
   const header = element('div', 'discussion-card-header');
   const meta = element('p', 'discussion-byline');
   meta.append(document.createTextNode(`Shared by ${post.user.username}`));
   const date = formatDate(post.created_at);
   if (date) meta.append(document.createTextNode(` · ${date}`));
-  const link = element('a', 'source-link', post.source_url);
-  link.href = post.source_url;
-  link.target = '_blank';
-  link.rel = 'noopener noreferrer';
-  link.setAttribute('aria-label', `Open source article shared by ${post.user.username}`);
+  const source = post.source_url ? element('a', 'source-link', post.source_url)
+    : element('p', 'discussion-excerpt', post.content.slice(0, 500));
+  if (post.source_url) {
+    source.href = post.source_url;
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    source.setAttribute('aria-label', `Open source article shared by ${post.user.username}`);
+  }
   const commentsButton = element('button', 'text-button discussion-toggle', 'View discussion');
   commentsButton.type = 'button';
   commentsButton.setAttribute('aria-expanded', 'false');
   const commentsArea = element('div', 'comments-area');
   commentsArea.hidden = true;
+  const scopeLabel = element('label', 'comment-scope', 'Comment surroundings');
+  const scopeSelect = element('select');
+  for (const [value, text] of [
+    ['county', 'County'], ['state', 'State'], ['region', 'Region'], ['country', 'Country'], ['all', 'All']
+  ]) {
+    const option = element('option', '', text);
+    option.value = value;
+    option.disabled = value !== 'all' && (!state.user?.identity_verified || !state.location);
+    scopeSelect.append(option);
+  }
+  scopeSelect.value = 'all';
+  scopeSelect.addEventListener('change', () => {
+    commentsArea.querySelector('.comment-list').replaceChildren();
+    commentsArea.dataset.nextAfter = '';
+    loadComments(post.post_id, commentsArea);
+  });
+  scopeLabel.append(scopeSelect);
   commentsArea.append(
+    scopeLabel,
+    element('p', 'form-note', 'Local filters use optional, self-reported ZIP-code areas, not verified residence. All includes everyone.'),
     element('p', 'comment-status form-message'),
     element('div', 'comment-list')
   );
@@ -232,7 +420,7 @@ function discussionCard(post) {
       await loadComments(post.post_id, commentsArea);
     }
   });
-  header.append(meta, link);
+  header.append(meta, source);
   card.append(header, commentsButton, commentsArea);
   return card;
 }
@@ -276,7 +464,25 @@ switchAuthMode.addEventListener('click', () =>
   openAuthForm(state.authMode === 'login' ? 'register' : 'login')
 );
 authForm.addEventListener('submit', submitAuth);
+searchForm.addEventListener('submit', searchArticle);
+articleQuery.addEventListener('input', resetSearch);
+submitForm.addEventListener('submit', submitArticle);
+locationForm.addEventListener('submit', event => {
+  event.preventDefault();
+  saveLocation(document.querySelector('#location-zip').value);
+});
+document.querySelector('#clear-location').addEventListener('click', () => saveLocation(null));
 document.querySelector('#refresh-discussions').addEventListener('click', () => loadDiscussions());
 loadMoreButton.addEventListener('click', () => loadDiscussions({ append: true }));
 
-loadDiscussions();
+async function openLinkedDiscussion() {
+  const match = /^#post=([1-9]\d*)$/.exec(location.hash);
+  if (!match) return;
+  try {
+    await openDiscussion(match[1]);
+  } catch (error) {
+    message(discussionStatus, errorText(error), 'error');
+  }
+}
+window.addEventListener('hashchange', openLinkedDiscussion);
+loadDiscussions().then(openLinkedDiscussion);

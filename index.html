@@ -106,6 +106,35 @@
           <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
           <p class="form-note">Your sign-in token stays in memory in this tab and is cleared when you sign out or close the page.</p>
         </form>
+        <section class="article-tools" id="article-tools" aria-label="Find or submit an article" hidden>
+          <h3>One article. One conversation.</h3>
+          <p>Paste a URL or at least 40 characters of article text. Search first; only a new, non-duplicate submission can earn the new-post reward when rewards are enabled.</p>
+          <form id="article-search-form">
+            <label for="article-query">Find an article</label>
+            <div class="article-search-row">
+              <input id="article-query" name="query" type="search" maxlength="20000" placeholder="Paste an article URL or excerpt" required>
+              <button class="button button-light" id="article-search-button" type="submit">Search</button>
+            </div>
+          </form>
+          <form id="article-submit-form" hidden>
+            <label for="article-text">Article text for duplicate checking</label>
+            <textarea id="article-text" rows="5" minlength="40" maxlength="20000" required placeholder="Paste the article text, or a substantial excerpt (40–20,000 characters)"></textarea>
+            <p class="form-note">Include as much article text as possible to find matches under other URLs. We compare submitted text, not the contents of remote websites.</p>
+            <button class="button button-light" id="article-submit-button" type="submit">Check and submit new article</button>
+          </form>
+          <p class="form-message" id="article-message" role="status" aria-live="polite"></p>
+          <form id="location-form">
+            <h3>Your comment surroundings (optional)</h3>
+            <p class="form-note">Use a U.S. ZIP code to filter by County, State, Region, or Country. We save only its approximate county, state, Census region, and country, not your ZIP. This is self-reported, not verified residence, and is separate from Stripe and your ID. ZIP codes can cross county boundaries.</p>
+            <label for="location-zip">U.S. ZIP code (50 states and DC)</label>
+            <div class="article-search-row">
+              <input id="location-zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required>
+              <button class="button button-light" type="submit">Save location</button>
+              <button class="text-button" id="clear-location" type="button">Remove location</button>
+            </div>
+            <p class="form-message" id="location-message" role="status" aria-live="polite"></p>
+          </form>
+        </section>
         <div class="discussion-heading">
           <div><p class="community-eyebrow">PUBLIC DISCUSSIONS</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite">Loading discussions…</p></div>
           <button class="button button-outline" id="refresh-discussions" type="button">Refresh</button>

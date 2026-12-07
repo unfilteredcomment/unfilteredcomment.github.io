@@ -91,3 +91,26 @@ test('identity verification requires authentication and uses server-controlled s
   assert.equal(calls[0].headers.Authorization, 'Bearer session-token');
   assert.equal(calls[0].body, '{}');
 });
+
+test('article search, direct discussions and private geographic scopes use defined routes', async () => {
+  const { api, calls } = fixture();
+  await assert.rejects(api.posts.search({ content: 'article' }), /Authentication token required/);
+  await assert.rejects(api.posts.comments('123', { scope: 'county' }), /Authentication token required/);
+  api.setToken('session-token');
+  await api.posts.search({ source_url: 'https://example.com/story' });
+  await api.posts.get('123');
+  await api.posts.comments('123', { scope: 'county', after: '456' });
+  await api.profile.setLocation('00501');
+  await api.profile.location();
+  await api.profile.setLocation(null);
+  assert.equal(calls[0].url, 'https://api.example.com/api/posts/search');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[1].url, 'https://api.example.com/api/posts/123');
+  assert.equal(calls[1].headers.Authorization, undefined);
+  assert.equal(calls[2].url, 'https://api.example.com/api/posts/123/comments?after=456&scope=county');
+  assert.equal(calls[2].headers.Authorization, 'Bearer session-token');
+  assert.equal(calls[3].body, '{"zip_code":"00501"}');
+  assert.equal(calls[4].url, 'https://api.example.com/api/profile/location');
+  assert.equal(calls[5].body, '{"zip_code":null}');
+  assert.throws(() => api.posts.comments('123', { scope: 'arbitrary' }), /Invalid comment scope/);
+});
