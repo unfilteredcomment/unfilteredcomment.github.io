@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#191a18">
+  <meta name="api-origin" content="https://token-system-api.fly.dev">
+  <meta name="membership-checkout-enabled" content="false">
+  <title>Membership checkout — UnfilteredComment</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">U<span>.</span></span><span>Unfiltered<span class="brand-light">Comment</span></span></a>
+      <a class="header-link checkout-back" href="index.html#membership">Back to membership <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main id="main" class="checkout-main">
+    <div class="container checkout-layout">
+      <div>
+        <p class="section-label">MEMBERSHIP / CHECKOUT</p>
+        <h1>Make room for <em>your voice.</em></h1>
+        <p class="checkout-intro">A year of thoughtful participation, alongside the stories that matter to you.</p>
+        <div class="checkout-summary">
+          <div><p class="card-kicker">ANNUAL MEMBERSHIP</p><p class="price">$25 <span>/ year</span></p></div>
+          <ul><li>3,000 tokens with your paid membership</li><li>Membership lasts one year; renewal is manual</li><li>Membership and token purchases are non-refundable</li></ul>
+        </div>
+        <p class="membership-note">Payment is handled by Stripe. Your membership and tokens are activated only after payment is verified by the server.</p>
+      </div>
+      <section class="checkout-panel" aria-labelledby="account-title">
+        <p class="card-kicker">01 / YOUR ACCOUNT</p>
+        <h2 id="account-title">Sign in to continue.</h2>
+        <p class="checkout-note">Use the same account after returning from payment. Your sign-in is kept in memory only.</p>
+        <form id="checkout-auth">
+          <label id="checkout-username-field" hidden>Username
+            <input name="username" autocomplete="username" maxlength="100">
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="email" maxlength="255" required>
+          </label>
+          <label>Password
+            <input name="password" type="password" autocomplete="current-password" maxlength="72" required>
+          </label>
+          <div class="checkout-actions">
+            <button class="button button-dark" id="checkout-auth-submit" type="submit">Sign in</button>
+            <button class="text-button" id="checkout-auth-switch" type="button">Create an account</button>
+          </div>
+        </form>
+        <div id="checkout-account" hidden>
+          <p id="checkout-account-status"></p>
+          <button class="text-button" id="checkout-sign-out" type="button">Sign out</button>
+        </div>
+        <div class="checkout-payment">
+          <p class="card-kicker">02 / PAYMENT</p>
+          <p id="checkout-availability" class="checkout-note"></p>
+          <div class="checkout-actions">
+            <button class="button button-dark" id="checkout-start" type="button" disabled>Continue to Stripe <span aria-hidden="true">↗</span></button>
+            <button class="button button-outline" id="checkout-verify" type="button" hidden>Check payment status</button>
+          </div>
+        </div>
+        <p id="checkout-message" class="checkout-message" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+  </main>
+  <footer><div class="container footer-inner"><a class="brand footer-brand" href="index.html"><span class="brand-mark" aria-hidden="true">U<span>.</span></span><span>Unfiltered<span class="brand-light">Comment</span></span></a><p>Always open, speech never sleeps. <span>Planet Earth.</span></p></div></footer>
+  <script type="module" src="membership.js"></script>
+</body>
+</html>

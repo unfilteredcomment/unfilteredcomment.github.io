@@ -148,8 +148,11 @@ function addCommentForm(postId, commentsArea) {
     return;
   }
   if (!state.user.membership_active) {
-    commentsArea.append(element('p', 'membership-gate',
-      'An active annual membership is required to comment. Membership checkout is not available on this page.'));
+    const gate = element('p', 'membership-gate', 'An active annual membership is required to comment. ');
+    const link = element('a', '', 'View membership');
+    link.href = 'membership.html';
+    gate.append(link);
+    commentsArea.append(gate);
     return;
   }
   const form = element('form', 'comment-form');

@@ -157,3 +157,26 @@ footer p span{margin-left:10px}
 .comment-cost{color:#c1c9b9;font-size:12px}
 .load-more{margin-top:18px}
 @media(max-width:600px){.community-toolbar,.discussion-card-header{align-items:start;flex-direction:column}.community-toolbar{padding:20px}.source-link{max-width:100%;text-align:left}.discussion-card{padding:18px}.discussion-heading{align-items:start}.account-actions{width:100%}.account-actions .button{flex:1;justify-content:center}}
+.checkout-back{margin-left:auto}
+.checkout-main{padding:80px 0 100px;min-height:75vh}
+.checkout-layout{display:grid;grid-template-columns:1fr .85fr;gap:90px;align-items:start}
+.checkout-layout h1{font-size:clamp(54px,6vw,78px)}
+.checkout-intro{max-width:480px;color:var(--muted);font-size:17px;line-height:1.7}
+.checkout-summary{margin-top:42px;padding:30px;background:#e5ebd7}
+.checkout-summary .price{margin:20px 0}
+.checkout-summary ul{border-top:1px solid #c4d1b3;padding:22px 0 0 20px;margin:0;color:#526048;font-size:14px;line-height:2}
+.checkout-panel{padding:38px;background:#ecebe1;border:1px solid var(--line)}
+.checkout-panel h2{font-size:42px;margin-bottom:16px}
+.checkout-note{font-size:14px;line-height:1.6;color:var(--muted)}
+.checkout-panel label{display:grid;gap:8px;margin:18px 0;font-size:13px;font-weight:700}
+.checkout-panel input{width:100%;border:1px solid #8b9580;padding:13px;background:#fff;color:var(--ink);font:inherit}
+.checkout-panel input:focus{outline:2px solid #738c48;outline-offset:2px}
+.checkout-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.checkout-actions .button{border:0}
+.checkout-actions .button-outline{border:1px solid var(--ink)}
+.checkout-payment{border-top:1px solid var(--line);margin-top:30px;padding-top:26px}
+.checkout-message{font-size:14px;line-height:1.6;margin:22px 0 0}
+.checkout-message:empty{display:none}
+.checkout-message.is-error{color:#9c352c}
+.checkout-panel [hidden]{display:none}
+@media(max-width:850px){.checkout-layout{grid-template-columns:1fr;gap:40px}.checkout-main{padding:55px 0 75px}.checkout-panel{padding:28px}}

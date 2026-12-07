@@ -45,6 +45,37 @@ require provider authentication. Comment removal requests are also excluded
 because the API always returns 410.
 
 The website's sign-in token remains in memory and is cleared on sign-out or
-page close. Comment creation requires an active membership and token balance;
-membership checkout is not yet wired into the site. The API's `WEBSITE_ORIGIN`
-setting must match the published site origin exactly for browser CORS.
+page navigation. Comment creation requires an active membership and token balance.
+The API's `WEBSITE_ORIGIN` setting must match the published site origin exactly
+for browser CORS.
+
+## Membership checkout
+
+`membership.html` signs in or registers an account and creates the fixed
+`membership` purchase through the API. It redirects only to Stripe's hosted
+checkout, never collects payment details, and asks the user to sign in again
+after returning. It verifies the saved transaction with the API; a return URL
+alone never means payment succeeded. The same browser retains a purchase key and
+transaction ID in local storage, scoped to the account, so uncertain requests
+and cancelled checkout can be resumed without creating a new purchase. No token,
+password or payment details are stored there. Web Locks coordinate checkout across
+tabs; a browser without storage or Web Locks cannot safely start checkout.
+If the saved record is missing, expired, or cannot be reconciled, contact the
+operator before starting another purchase. Internal-provider purchases do not
+have a browser checkout flow and require operator reconciliation.
+
+Checkout is **disabled by default** by the `membership-checkout-enabled` meta tag.
+Do not enable it for real payments until the API's documented identity, age and
+portrait approval launch blockers are implemented and verified. For isolated
+test-mode validation, point `api-origin` at the test API and set that meta tag to
+`true` on the test site. Configure the API's Stripe test secrets and webhook,
+`WEBSITE_ORIGIN`, and these return URLs (use the actual website origin):
+
+```
+CHECKOUT_SUCCESS_URL=https://YOUR-SITE-ORIGIN/membership.html?checkout=success
+CHECKOUT_CANCEL_URL=https://YOUR-SITE-ORIGIN/membership.html?checkout=cancel
+```
+
+Test a successful and a cancelled payment in Stripe test mode, including webhook
+delivery, return, sign-in, and verification. Deploying this page does not
+configure the API, Stripe, return URLs, or production infrastructure.
