@@ -1,9 +1,10 @@
 # API client
 
 `api-client.mjs` provides browser calls for the token-system API's public,
-authenticated and administrator routes. It does not activate the website's
-features or configure a deployment. Deploy the API first and use its verified
-HTTPS origin; localhost HTTP is permitted for development.
+authenticated and administrator routes. `site.js` uses it for registration,
+login, public discussion listing, comment reading and membership-gated comment
+submission. Deploy the API first and use its verified HTTPS origin; localhost
+HTTP is permitted for development.
 
 ```js
 import { createApiClient } from './api-client.mjs';
@@ -43,6 +44,7 @@ webhooks are intentionally excluded: they are server-to-server endpoints that
 require provider authentication. Comment removal requests are also excluded
 because the API always returns 410.
 
-The current landing page remains informational; integrating forms, session
-handling, payment redirects, error messages and accessibility is separate work.
-Ensure the deployed API permits the website's origin via CORS.
+The website's sign-in token remains in memory and is cleared on sign-out or
+page close. Comment creation requires an active membership and token balance;
+membership checkout is not yet wired into the site. The API's `WEBSITE_ORIGIN`
+setting must match the published site origin exactly for browser CORS.
