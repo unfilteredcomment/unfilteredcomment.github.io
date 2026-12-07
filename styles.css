@@ -138,6 +138,7 @@ footer p span{margin-left:10px}
 .discussion-heading{margin:44px 0 18px}
 .discussion-heading .button{min-height:42px;padding:10px 14px}
 .discussion-list{display:grid;gap:14px}
+#verified-discussions[hidden]{display:none}
 .discussion-card{padding:22px 24px;background:#30382f;border:1px solid #56604f}
 .discussion-card-header{display:flex;justify-content:space-between;align-items:start;gap:20px}
 .discussion-byline{margin:0 0 10px;color:#c1c9b9;font-size:12px}

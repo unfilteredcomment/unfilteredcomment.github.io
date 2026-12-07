@@ -13,9 +13,12 @@ function fixture(status = 200, body = '{"ok":true}') {
 
 test('public calls omit credentials and authenticated calls require a token', async () => {
   const { api, calls } = fixture();
-  await api.posts.list({ before: '9007199254740993' });
-  assert.equal(calls[0].url, 'https://api.example.com/api/posts/?before=9007199254740993');
+  await api.health();
+  assert.equal(calls[0].url, 'https://api.example.com/health');
   assert.equal(calls[0].headers.Authorization, undefined);
+  await assert.rejects(api.posts.list(), /Authentication token required/);
+  await assert.rejects(api.posts.get('123'), /Authentication token required/);
+  await assert.rejects(api.posts.comments('123'), /Authentication token required/);
   await assert.rejects(api.wallet.balance(), /Authentication token required/);
   api.setToken('session-token');
   await api.wallet.balance();
@@ -43,6 +46,7 @@ test('mutation calls send the correct body and caller-supplied idempotency key',
 
 test('routes encode valid IDs and reject unsafe or imprecise inputs', async () => {
   const { api, calls } = fixture();
+  api.setToken('session-token');
   await api.posts.comments('123', { after: '456' });
   assert.equal(calls[0].url, 'https://api.example.com/api/posts/123/comments?after=456');
   assert.throws(() => api.posts.comments('../admin'), /IDs/);
@@ -106,11 +110,14 @@ test('article search, direct discussions and private geographic scopes use defin
   assert.equal(calls[0].url, 'https://api.example.com/api/posts/search');
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[1].url, 'https://api.example.com/api/posts/123');
-  assert.equal(calls[1].headers.Authorization, undefined);
+  assert.equal(calls[1].headers.Authorization, 'Bearer session-token');
   assert.equal(calls[2].url, 'https://api.example.com/api/posts/123/comments?after=456&scope=county');
   assert.equal(calls[2].headers.Authorization, 'Bearer session-token');
   assert.equal(calls[3].body, '{"zip_code":"00501"}');
   assert.equal(calls[4].url, 'https://api.example.com/api/profile/location');
   assert.equal(calls[5].body, '{"zip_code":"94105"}');
+  await api.posts.list({ before: '9007199254740993' });
+  assert.equal(calls[6].url, 'https://api.example.com/api/posts/?before=9007199254740993');
+  assert.equal(calls[6].headers.Authorization, 'Bearer session-token');
   assert.throws(() => api.posts.comments('123', { scope: 'arbitrary' }), /Invalid comment scope/);
 });

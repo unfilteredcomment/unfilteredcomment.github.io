@@ -86,8 +86,8 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
       check: () => write('POST', '/api/identity/check', {})
     },
     posts: {
-      list: ({ before } = {}) => publicGet(`/api/posts/${page('before', before)}`),
-      get: postId => publicGet(`/api/posts/${id(postId)}`),
+      list: ({ before } = {}) => get(`/api/posts/${page('before', before)}`),
+      get: postId => get(`/api/posts/${id(postId)}`),
       search: body => write('POST', '/api/posts/search', body),
       comments: (postId, { after, scope = 'all' } = {}) => {
         if (!['county', 'state', 'region', 'country', 'all'].includes(scope)) {
@@ -97,7 +97,7 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
         if (after !== undefined) query.set('after', id(after));
         if (scope !== 'all') query.set('scope', scope);
         const path = `/api/posts/${id(postId)}/comments${query.size ? `?${query}` : ''}`;
-        return scope === 'all' ? publicGet(path) : get(path);
+        return get(path);
       },
       create: body => write('POST', '/api/posts/', body),
       requestRemoval: (postId, reason, idempotencyKey) =>
