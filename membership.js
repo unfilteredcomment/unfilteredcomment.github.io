@@ -13,10 +13,14 @@ const signOut = document.querySelector('#checkout-sign-out');
 const availability = document.querySelector('#checkout-availability');
 const start = document.querySelector('#checkout-start');
 const verify = document.querySelector('#checkout-verify');
+const identityStart = document.querySelector('#identity-start');
+const identityCheck = document.querySelector('#identity-check');
+const identityStatus = document.querySelector('#identity-status');
 const status = document.querySelector('#checkout-message');
 let returnState = new URL(location.href).searchParams.get('checkout');
 let mode = 'login';
 let user = null;
+let identityState = null;
 let busy = false;
 let checkout;
 
@@ -33,6 +37,16 @@ function render() {
   signOut.disabled = busy;
   verify.hidden = true;
   start.disabled = true;
+  identityStart.disabled = busy || !user || !enabled || !['not_started', 'requires_input'].includes(identityState);
+  identityCheck.disabled = busy || !user;
+  identityStatus.textContent = !user ? 'Sign in to check your verification status.' : ({
+    verified: 'Identity and age verified.',
+    underage: 'The age requirement was not met. Contact support if this is incorrect.',
+    not_started: 'Identity verification has not started.',
+    requires_input: 'Complete or resume your identity verification with Stripe.',
+    processing: 'Verification is processing. Check again later.',
+    canceled: 'Verification was canceled. Contact support.'
+  }[identityState] || 'Check your verification status before continuing.');
   availability.textContent = enabled
     ? 'Sign in to continue to secure Stripe Checkout.'
     : 'Checkout is not open yet. Identity and age verification must be completed before launch.';
@@ -65,7 +79,7 @@ function render() {
   if (!enabled) {
     availability.textContent += ' New checkout is not open yet.';
   }
-  start.disabled = busy || !enabled || returnState === 'success' ||
+  start.disabled = busy || !enabled || identityState !== 'verified' || returnState === 'success' ||
     (returnState === 'cancel' && !pending) || pending?.provider === 'internal';
 }
 
@@ -97,6 +111,12 @@ form.addEventListener('submit', async event => {
     user = result.user;
     form.reset();
     message('Signed in. Review your checkout below.');
+    try {
+      identityState = (await api.identity.check()).status;
+    } catch (error) {
+      identityState = null;
+      message(`Could not check identity verification: ${error.message}`, true);
+    }
   } catch (error) {
     message(error.message || 'Could not sign in. Please try again.', true);
   } finally {
@@ -109,8 +129,44 @@ authSwitch.addEventListener('click', () => setMode(mode === 'login' ? 'register'
 signOut.addEventListener('click', () => {
   api.setToken(null);
   user = null;
+  identityState = null;
   message('Signed out. Any pending checkout remains saved on this browser.');
   render();
+});
+
+identityStart.addEventListener('click', async () => {
+  if (!user || busy || identityStart.disabled) return;
+  busy = true;
+  render();
+  message('Preparing your identity verification…');
+  try {
+    const result = await api.identity.start();
+    const url = new URL(result.url);
+    if (url.protocol !== 'https:' || url.hostname !== 'verify.stripe.com' ||
+        url.port || url.username || url.password) throw new Error('Identity provider returned an untrusted link.');
+    location.assign(url.href);
+  } catch (error) {
+    message(error.message || 'Could not start identity verification.', true);
+    busy = false;
+    render();
+  }
+});
+
+identityCheck.addEventListener('click', async () => {
+  if (!user || busy) return;
+  busy = true;
+  render();
+  message('Checking verification with the server…');
+  try {
+    identityState = (await api.identity.check()).status;
+    message(identityState === 'verified' ? 'Identity and age verified.' : 'Verification is not yet complete.');
+  } catch (error) {
+    identityState = null;
+    message(error.message || 'Could not check verification.', true);
+  } finally {
+    busy = false;
+    render();
+  }
 });
 
 start.addEventListener('click', async () => {

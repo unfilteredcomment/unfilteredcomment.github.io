@@ -81,6 +81,10 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
       login: credentials => request('/api/auth/login', { method: 'POST', body: credentials, authenticated: false }),
       me: () => get('/api/auth/me')
     },
+    identity: {
+      start: () => write('POST', '/api/identity/session', {}),
+      check: () => write('POST', '/api/identity/check', {})
+    },
     posts: {
       list: ({ before } = {}) => publicGet(`/api/posts/${page('before', before)}`),
       comments: (postId, { after } = {}) => publicGet(`/api/posts/${id(postId)}/comments${page('after', after)}`),

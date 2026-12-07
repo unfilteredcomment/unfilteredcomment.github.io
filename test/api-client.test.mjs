@@ -79,3 +79,15 @@ test('payment provider health checks use public endpoints', async () => {
   assert.equal(calls[0].headers.Authorization, undefined);
   assert.equal(calls[1].headers.Authorization, undefined);
 });
+
+test('identity verification requires authentication and uses server-controlled sessions', async () => {
+  const { api, calls } = fixture();
+  await assert.rejects(api.identity.start(), /Authentication token required/);
+  api.setToken('session-token');
+  await api.identity.start();
+  await api.identity.check();
+  assert.equal(calls[0].url, 'https://api.example.com/api/identity/session');
+  assert.equal(calls[1].url, 'https://api.example.com/api/identity/check');
+  assert.equal(calls[0].headers.Authorization, 'Bearer session-token');
+  assert.equal(calls[0].body, '{}');
+});
