@@ -58,13 +58,13 @@
 
     <section class="section steps-section" id="how-it-works">
       <div class="container">
-        <div class="section-heading"><div><p class="section-label">02 / THE IDEA</p><h2>From headline<br>to conversation.</h2></div><p>One story can start a thousand conversations. Browse public discussions below, then sign in to join one.</p></div>
+        <div class="section-heading"><div><p class="section-label">02 / THE IDEA</p><h2>From headline<br>to conversation.</h2></div><p>One story can start a thousand conversations. Sign in and verify your account to explore discussions.</p></div>
         <div class="steps">
           <article class="step"><span class="step-number">01</span><div class="step-icon" aria-hidden="true">↗</div><h3>Find a story</h3><p>Read something worth talking about? Copy the link to the original article, list, or publication.</p></article>
           <article class="step"><span class="step-number">02</span><div class="step-icon" aria-hidden="true">⌁</div><h3>Connect the source</h3><p>Find an existing discussion or start a new one, anchored to the story that sparked it.</p></article>
           <article class="step"><span class="step-number">03</span><div class="step-icon" aria-hidden="true">“</div><h3>Add your perspective</h3><p>Share your two cents, discover other points of view, and keep the conversation going.</p></article>
         </div>
-        <p class="availability"><span class="dot"></span> Reading discussions is public. Posting and commenting require an account and active membership.</p>
+        <p class="availability"><span class="dot"></span> Discussions are available to signed-in, verified users after ZIP-code setup. Posting and commenting also require active membership.</p>
       </div>
     </section>
 
@@ -72,7 +72,7 @@
       <div class="container">
         <div class="section-heading community-heading">
           <div><p class="section-label">03 / THE CONVERSATION</p><h2>Different voices.<br><em>One bigger picture.</em></h2></div>
-          <p>Read the source, explore the conversation, and add your perspective. Discussions are public; commenting requires an active membership.</p>
+          <p>Sign in and verify your account to read the source and explore the conversation. Posting and commenting also require active membership.</p>
         </div>
         <div class="community-toolbar">
           <div>
@@ -136,12 +136,14 @@
             <p class="form-message" id="location-message" role="status" aria-live="polite"></p>
           </form>
         </section>
+        <section id="verified-discussions" aria-label="Discussions" hidden>
         <div class="discussion-heading">
-          <div><p class="community-eyebrow">PUBLIC DISCUSSIONS</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite">Loading discussions…</p></div>
+          <div><p class="community-eyebrow">DISCUSSIONS</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite"></p></div>
           <button class="button button-outline" id="refresh-discussions" type="button">Refresh</button>
         </div>
         <div class="discussion-list" id="discussion-list" aria-live="polite"></div>
         <button class="button button-outline load-more" id="load-more-discussions" type="button" hidden>Load more discussions</button>
+        </section>
       </div>
     </section>
 

@@ -2,7 +2,7 @@
 
 `api-client.mjs` provides browser calls for the token-system API's public,
 authenticated and administrator routes. `site.js` uses it for registration,
-login, public discussion listing, comment reading and membership-gated comment
+login, verified-user discussion listing, comment reading and membership-gated comment
 submission. Deploy the API first and use its verified HTTPS origin; localhost
 HTTP is permitted for development.
 
@@ -39,7 +39,10 @@ Registration/login and `auth.me()` expose `user.location_required`; the API reje
 other authenticated features with 403 and `code: "location_required"` until setup
 is complete. Both the home page and membership page provide the required form,
 including for accounts not yet verified by Stripe. A returning user with a saved
-area is not asked again. Public reading remains available.
+area is not asked again. Discussions require sign-in, identity/age verification,
+and completed ZIP setup; the public landing page does not load or display discussions.
+Direct discussion links wait until those requirements are met. Signing out clears
+discussion cards, and late responses from the previous session are ignored.
 
 ```js
 const body = { source_url: 'https://example.com/story', content: articleText };
@@ -58,12 +61,12 @@ containment (including Unicode compatibility normalization). The API does not fe
 remote articles: legacy URL-only submissions and non-overlapping excerpts cannot be
 matched by unseen text. Paste as much article text as possible.
 
-Each discussion has County, State, Region, Country, and All filters. All remains public
+Each discussion has County, State, Region, Country, and All filters. All is available to verified users
 and includes comments without saved locations. Other scopes require a verified account
 and a U.S. ZIP submitted during required first-sign-in setup. Initial coverage is the 50 states and DC;
 regions are the four Census regions. The server derives an approximate primary county,
 state, region and US country. ZIPs can cross county boundaries. Only those coarse areas
-are saved, not the ZIP, and none are exposed alongside public comments. Location is
+are saved, not the ZIP, and none are exposed alongside comments. Location is
 self-reported, can be updated but not cleared, and is never imported from Stripe ID documents or used
 as proof of residence. Filtering uses authors' current saved areas.
 

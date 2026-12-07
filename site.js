@@ -10,6 +10,7 @@ const authTitle = document.querySelector('#auth-title');
 const authSubmit = document.querySelector('#auth-submit');
 const switchAuthMode = document.querySelector('#switch-auth-mode');
 const discussionList = document.querySelector('#discussion-list');
+const discussionSection = document.querySelector('#verified-discussions');
 const discussionStatus = document.querySelector('#discussion-status');
 const loadMoreButton = document.querySelector('#load-more-discussions');
 const signInButton = document.querySelector('#sign-in-button');
@@ -75,6 +76,11 @@ function openAuthForm(mode) {
 
 function updateAccount() {
   state.session++;
+  state.posts = [];
+  state.nextBefore = null;
+  state.loadingMore = false;
+  loadMoreButton.hidden = true;
+  message(discussionStatus, '');
   resetSearch();
   state.location = null;
   document.querySelector('#location-zip').value = '';
@@ -87,13 +93,13 @@ function updateAccount() {
   signOutButton.hidden = !signedIn;
   authForm.hidden = true;
   if (!signedIn) {
-    accountStatus.textContent = 'You’re browsing as a guest. Sign in to comment.';
+    accountStatus.textContent = 'Sign in and verify your account to access discussions.';
   } else {
     const membership = state.user.membership_active
       ? 'Active membership'
       : 'Active membership required to comment';
     accountStatus.textContent = `Signed in as ${state.user.username}. ${membership}.`;
-    if (!state.user.identity_verified) accountStatus.textContent += ' Complete identity verification on the membership page to submit articles.';
+    if (!state.user.identity_verified) accountStatus.textContent += ' Complete identity verification on the membership page to access discussions.';
   }
   renderDiscussions();
   if (!articleTools.hidden) loadLocation();
@@ -118,6 +124,7 @@ function updateLocationGate() {
   state.user.location_required = required;
   document.querySelector('#article-search-tools').hidden = required || !state.user.identity_verified;
   renderDiscussions();
+  if (canReadDiscussions()) loadDiscussions().then(openLinkedDiscussion);
   if (required) {
     document.querySelector('#location-zip').focus();
     locationForm.scrollIntoView({ block: 'center' });
@@ -156,7 +163,10 @@ async function saveLocation(zip) {
 }
 
 async function openDiscussion(postId) {
+  if (!canReadDiscussions()) return;
+  const session = state.session;
   const { post } = await api.posts.get(postId);
+  if (session !== state.session || !canReadDiscussions()) return;
   if (!state.posts.some(item => item.post_id === postId)) state.posts.unshift(post);
   renderDiscussions();
   history.replaceState(null, '', `#post=${postId}`);
@@ -291,6 +301,8 @@ function renderComment(comment) {
 }
 
 async function loadComments(postId, commentsArea, { append = false, after } = {}) {
+  if (!canReadDiscussions()) return;
+  const session = state.session;
   const version = String(Number(commentsArea.dataset.requestVersion || 0) + 1);
   commentsArea.dataset.requestVersion = version;
   const scope = commentsArea.querySelector('select').value;
@@ -300,7 +312,8 @@ async function loadComments(postId, commentsArea, { append = false, after } = {}
   message(status, 'Loading comments…');
   try {
     const result = await api.posts.comments(postId, { after, scope });
-    if (commentsArea.dataset.requestVersion !== version || !commentsArea.isConnected) return;
+    if (session !== state.session || !canReadDiscussions() ||
+        commentsArea.dataset.requestVersion !== version || !commentsArea.isConnected) return;
     const list = commentsArea.querySelector('.comment-list');
     if (!append) list.replaceChildren();
     if (!result.comments.length && !append) {
@@ -441,30 +454,41 @@ function discussionCard(post) {
   return card;
 }
 
+function canReadDiscussions() {
+  return Boolean(state.user?.identity_verified && state.location && !state.user.location_required);
+}
+
 function renderDiscussions() {
-  discussionList.replaceChildren(...state.posts.map(discussionCard));
+  discussionSection.hidden = !canReadDiscussions();
+  discussionList.replaceChildren(...(canReadDiscussions() ? state.posts.map(discussionCard) : []));
 }
 
 async function loadDiscussions({ append = false } = {}) {
   const button = loadMoreButton;
-  if (state.loadingMore) return;
+  if (!canReadDiscussions() || state.loadingMore) return;
+  const session = state.session;
   state.loadingMore = true;
   button.disabled = true;
   message(discussionStatus, append ? 'Loading more discussions…' : 'Loading discussions…');
   try {
     const result = await api.posts.list(append && state.nextBefore ? { before: state.nextBefore } : {});
+    if (session !== state.session || !canReadDiscussions()) return;
     state.posts = append ? [...state.posts, ...result.posts] : result.posts;
     state.nextBefore = result.next_before;
     renderDiscussions();
     button.hidden = !state.nextBefore;
     message(discussionStatus, state.posts.length
       ? `${state.posts.length} discussion${state.posts.length === 1 ? '' : 's'} loaded.`
-      : 'No public discussions yet.');
+      : 'No discussions yet.');
   } catch (error) {
-    message(discussionStatus, `Could not load discussions: ${errorText(error)}`, 'error');
+    if (session === state.session && canReadDiscussions()) {
+      message(discussionStatus, `Could not load discussions: ${errorText(error)}`, 'error');
+    }
   } finally {
-    state.loadingMore = false;
-    button.disabled = false;
+    if (session === state.session) {
+      state.loadingMore = false;
+      button.disabled = false;
+    }
   }
 }
 
@@ -491,6 +515,7 @@ document.querySelector('#refresh-discussions').addEventListener('click', () => l
 loadMoreButton.addEventListener('click', () => loadDiscussions({ append: true }));
 
 async function openLinkedDiscussion() {
+  if (!canReadDiscussions()) return;
   const match = /^#post=([1-9]\d*)$/.exec(location.hash);
   if (!match) return;
   try {
@@ -500,4 +525,3 @@ async function openLinkedDiscussion() {
   }
 }
 window.addEventListener('hashchange', openLinkedDiscussion);
-loadDiscussions().then(openLinkedDiscussion);
