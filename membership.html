@@ -52,6 +52,14 @@
           <p id="checkout-account-status"></p>
           <button class="text-button" id="checkout-sign-out" type="button">Sign out</button>
         </div>
+        <form id="checkout-location" hidden>
+          <h3>Finish account setup</h3>
+          <p class="checkout-note">Submit your self-reported U.S. ZIP code on first sign-in before continuing. We save only its approximate county, state, Census region and country, not the ZIP. This is separate from Stripe and your ID, and is not proof of residence. Supported areas: the 50 states and DC.</p>
+          <label for="checkout-zip">U.S. ZIP code (required)
+            <input id="checkout-zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required>
+          </label>
+          <button class="button button-dark" type="submit">Save ZIP-code area and continue</button>
+        </form>
         <div class="checkout-payment">
           <p class="card-kicker">02 / IDENTITY AND AGE</p>
           <p class="checkout-note">You must be at least 21. Stripe will check a government ID and a matching selfie. The website does not collect or store those images or your date of birth.</p>

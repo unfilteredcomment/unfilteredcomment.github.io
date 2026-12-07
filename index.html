@@ -106,7 +106,8 @@
           <p class="form-message" id="auth-message" role="status" aria-live="polite"></p>
           <p class="form-note">Your sign-in token stays in memory in this tab and is cleared when you sign out or close the page.</p>
         </form>
-        <section class="article-tools" id="article-tools" aria-label="Find or submit an article" hidden>
+        <section class="article-tools" id="article-tools" aria-label="Account setup and articles" hidden>
+          <div id="article-search-tools" hidden>
           <h3>One article. One conversation.</h3>
           <p>Paste a URL or at least 40 characters of article text. Search first; only a new, non-duplicate submission can earn the new-post reward when rewards are enabled.</p>
           <form id="article-search-form">
@@ -123,14 +124,14 @@
             <button class="button button-light" id="article-submit-button" type="submit">Check and submit new article</button>
           </form>
           <p class="form-message" id="article-message" role="status" aria-live="polite"></p>
+          </div>
           <form id="location-form">
-            <h3>Your comment surroundings (optional)</h3>
-            <p class="form-note">Use a U.S. ZIP code to filter by County, State, Region, or Country. We save only its approximate county, state, Census region, and country, not your ZIP. This is self-reported, not verified residence, and is separate from Stripe and your ID. ZIP codes can cross county boundaries.</p>
+            <h3>Your comment surroundings (required)</h3>
+            <p class="form-note">On your first sign-in, submit your U.S. ZIP code to finish account setup before using account features. You can update it later. We save only its approximate county, state, Census region, and country, not your ZIP. This is self-reported, not verified residence, and is separate from Stripe and your ID. ZIP codes can cross county boundaries.</p>
             <label for="location-zip">U.S. ZIP code (50 states and DC)</label>
             <div class="article-search-row">
               <input id="location-zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required>
               <button class="button button-light" type="submit">Save location</button>
-              <button class="text-button" id="clear-location" type="button">Remove location</button>
             </div>
             <p class="form-message" id="location-message" role="status" aria-live="polite"></p>
           </form>
