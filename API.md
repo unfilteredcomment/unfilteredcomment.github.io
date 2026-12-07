@@ -13,6 +13,7 @@ const api = createApiClient('https://YOUR-API-ORIGIN');
 const { posts } = await api.posts.list();
 const session = await api.auth.login({ email, password });
 api.setToken(session.token);
+if (session.user.location_required) await api.profile.setLocation(userEnteredZip);
 const balance = await api.wallet.balance();
 
 // Keep this key with the action and reuse it for retries of the same request.
@@ -32,6 +33,14 @@ unique submission can earn the new-post reward, and only while the administrator
 reward toggle is enabled. Creation still requires active membership. Removed articles
 cannot be resubmitted for another reward.
 
+On first sign-in, a valid self-reported U.S. ZIP code is mandatory before using
+account features. This also applies to existing accounts without saved areas.
+Registration/login and `auth.me()` expose `user.location_required`; the API rejects
+other authenticated features with 403 and `code: "location_required"` until setup
+is complete. Both the home page and membership page provide the required form,
+including for accounts not yet verified by Stripe. A returning user with a saved
+area is not asked again. Public reading remains available.
+
 ```js
 const body = { source_url: 'https://example.com/story', content: articleText };
 const search = await api.posts.search(body);
@@ -40,9 +49,8 @@ if (search.can_submit) {
 } else {
   const { post } = await api.posts.get(search.existing_post_id);
 }
-await api.profile.setLocation('10001'); // optional, self-reported U.S. ZIP
+await api.profile.setLocation('10001'); // required first-sign-in setup; can also update later
 await api.posts.comments('123', { scope: 'county' });
-await api.profile.setLocation(null); // remove saved area
 ```
 
 Matching compares normalized URLs and literal, case/whitespace-normalized text
@@ -52,11 +60,11 @@ matched by unseen text. Paste as much article text as possible.
 
 Each discussion has County, State, Region, Country, and All filters. All remains public
 and includes comments without saved locations. Other scopes require a verified account
-and an optional U.S. ZIP entered after signup. Initial coverage is the 50 states and DC;
+and a U.S. ZIP submitted during required first-sign-in setup. Initial coverage is the 50 states and DC;
 regions are the four Census regions. The server derives an approximate primary county,
 state, region and US country. ZIPs can cross county boundaries. Only those coarse areas
 are saved, not the ZIP, and none are exposed alongside public comments. Location is
-self-reported, can be removed, and is never imported from Stripe ID documents or used
+self-reported, can be updated but not cleared, and is never imported from Stripe ID documents or used
 as proof of residence. Filtering uses authors' current saved areas.
 
 Deploy the companion API and its location migration before deploying this website.

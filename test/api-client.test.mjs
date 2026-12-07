@@ -102,7 +102,7 @@ test('article search, direct discussions and private geographic scopes use defin
   await api.posts.comments('123', { scope: 'county', after: '456' });
   await api.profile.setLocation('00501');
   await api.profile.location();
-  await api.profile.setLocation(null);
+  await api.profile.setLocation('94105');
   assert.equal(calls[0].url, 'https://api.example.com/api/posts/search');
   assert.equal(calls[0].method, 'POST');
   assert.equal(calls[1].url, 'https://api.example.com/api/posts/123');
@@ -111,6 +111,6 @@ test('article search, direct discussions and private geographic scopes use defin
   assert.equal(calls[2].headers.Authorization, 'Bearer session-token');
   assert.equal(calls[3].body, '{"zip_code":"00501"}');
   assert.equal(calls[4].url, 'https://api.example.com/api/profile/location');
-  assert.equal(calls[5].body, '{"zip_code":null}');
+  assert.equal(calls[5].body, '{"zip_code":"94105"}');
   assert.throws(() => api.posts.comments('123', { scope: 'arbitrary' }), /Invalid comment scope/);
 });

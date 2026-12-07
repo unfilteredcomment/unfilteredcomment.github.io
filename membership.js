@@ -17,6 +17,8 @@ const identityStart = document.querySelector('#identity-start');
 const identityCheck = document.querySelector('#identity-check');
 const identityStatus = document.querySelector('#identity-status');
 const status = document.querySelector('#checkout-message');
+const locationForm = document.querySelector('#checkout-location');
+const zipInput = document.querySelector('#checkout-zip');
 let returnState = new URL(location.href).searchParams.get('checkout');
 let mode = 'login';
 let user = null;
@@ -35,10 +37,13 @@ function render() {
   authSubmit.disabled = busy;
   authSwitch.disabled = busy;
   signOut.disabled = busy;
+  locationForm.hidden = !user?.location_required;
+  locationForm.querySelector('button').disabled = busy;
+  zipInput.disabled = busy;
   verify.hidden = true;
   start.disabled = true;
-  identityStart.disabled = busy || !user || !enabled || !['not_started', 'requires_input'].includes(identityState);
-  identityCheck.disabled = busy || !user;
+  identityStart.disabled = busy || !user || user.location_required || !enabled || !['not_started', 'requires_input'].includes(identityState);
+  identityCheck.disabled = busy || !user || user.location_required;
   identityStatus.textContent = !user ? 'Sign in to check your verification status.' : ({
     verified: 'Identity and age verified.',
     underage: 'The age requirement was not met. Contact support if this is incorrect.',
@@ -52,6 +57,10 @@ function render() {
     : 'Checkout is not open yet. Identity and age verification must be completed before launch.';
   if (!user) return;
   accountStatus.textContent = `Signed in as ${user.username}. ${user.membership_active ? 'Membership active.' : 'No active membership.'}`;
+  if (user.location_required) {
+    availability.textContent = 'Submit your ZIP code above to finish account setup before verification or checkout.';
+    return;
+  }
   let pending;
   try {
     pending = checkout.read(user.user_id);
@@ -110,6 +119,12 @@ form.addEventListener('submit', async event => {
     api.setToken(result.token);
     user = result.user;
     form.reset();
+    zipInput.value = '';
+    identityState = null;
+    if (user.location_required) {
+      message('Submit your self-reported ZIP code to finish account setup.');
+      return;
+    }
     message('Signed in. Review your checkout below.');
     try {
       identityState = (await api.identity.check()).status;
@@ -122,6 +137,31 @@ form.addEventListener('submit', async event => {
   } finally {
     busy = false;
     render();
+    if (user?.location_required) zipInput.focus();
+  }
+});
+
+locationForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!user || busy) return;
+  busy = true;
+  render();
+  message('Saving your ZIP-code area...');
+  try {
+    await api.profile.setLocation(zipInput.value);
+    user.location_required = false;
+    zipInput.value = '';
+    message('ZIP-code setup complete.');
+    try {
+      identityState = (await api.identity.check()).status;
+    } catch (error) {
+      message(`ZIP-code setup complete. Could not check identity verification: ${error.message}`, true);
+    }
+  } catch (error) {
+    message(error.message || 'Could not save your ZIP-code area.', true);
+  } finally {
+    busy = false;
+    render();
   }
 });
 
@@ -130,6 +170,7 @@ signOut.addEventListener('click', () => {
   api.setToken(null);
   user = null;
   identityState = null;
+  zipInput.value = '';
   message('Signed out. Any pending checkout remains saved on this browser.');
   render();
 });

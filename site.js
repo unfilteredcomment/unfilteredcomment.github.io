@@ -80,7 +80,8 @@ function updateAccount() {
   document.querySelector('#location-zip').value = '';
   message(locationMessage, '');
   const signedIn = Boolean(state.user);
-  articleTools.hidden = !state.user?.identity_verified;
+  articleTools.hidden = !signedIn;
+  document.querySelector('#article-search-tools').hidden = true;
   signInButton.hidden = signedIn;
   registerButton.hidden = signedIn;
   signOutButton.hidden = !signedIn;
@@ -109,7 +110,18 @@ function resetSearch() {
 function locationSummary() {
   return state.location
     ? `Self-reported area: ${state.location.county}, ${state.location.state}; ${state.location.region}; ${state.location.country}.`
-    : 'No location saved. All comments remain available.';
+    : 'Submit your ZIP code to finish account setup. This step is required before using account features.';
+}
+
+function updateLocationGate() {
+  const required = !state.location;
+  state.user.location_required = required;
+  document.querySelector('#article-search-tools').hidden = required || !state.user.identity_verified;
+  renderDiscussions();
+  if (required) {
+    document.querySelector('#location-zip').focus();
+    locationForm.scrollIntoView({ block: 'center' });
+  }
 }
 
 async function loadLocation() {
@@ -119,7 +131,7 @@ async function loadLocation() {
     if (session !== state.session) return;
     state.location = result.location;
     message(locationMessage, locationSummary());
-    renderDiscussions();
+    updateLocationGate();
   } catch (error) {
     if (session === state.session) message(locationMessage, errorText(error), 'error');
   }
@@ -135,7 +147,7 @@ async function saveLocation(zip) {
     state.location = result.location;
     document.querySelector('#location-zip').value = '';
     message(locationMessage, locationSummary(), 'success');
-    renderDiscussions();
+    updateLocationGate();
   } catch (error) {
     if (session === state.session) message(locationMessage, errorText(error), 'error');
   } finally {
@@ -311,6 +323,10 @@ function addCommentForm(postId, commentsArea) {
     commentsArea.append(element('p', 'membership-gate', 'Sign in to join this discussion.'));
     return;
   }
+  if (state.user.location_required) {
+    commentsArea.append(element('p', 'membership-gate', 'Submit your ZIP code above to finish account setup before commenting.'));
+    return;
+  }
   if (!state.user.membership_active) {
     const gate = element('p', 'membership-gate', 'An active annual membership is required to comment. ');
     const link = element('a', '', 'View membership');
@@ -398,7 +414,7 @@ function discussionCard(post) {
   scopeLabel.append(scopeSelect);
   commentsArea.append(
     scopeLabel,
-    element('p', 'form-note', 'Local filters use optional, self-reported ZIP-code areas, not verified residence. All includes everyone.'),
+    element('p', 'form-note', 'Local filters use self-reported ZIP-code areas, not verified residence. All includes everyone.'),
     element('p', 'comment-status form-message'),
     element('div', 'comment-list')
   );
@@ -471,7 +487,6 @@ locationForm.addEventListener('submit', event => {
   event.preventDefault();
   saveLocation(document.querySelector('#location-zip').value);
 });
-document.querySelector('#clear-location').addEventListener('click', () => saveLocation(null));
 document.querySelector('#refresh-discussions').addEventListener('click', () => loadDiscussions());
 loadMoreButton.addEventListener('click', () => loadDiscussions({ append: true }));
 
