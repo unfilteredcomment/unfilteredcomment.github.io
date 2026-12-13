@@ -105,10 +105,14 @@ for browser CORS.
 
 `membership.html` signs in or registers an account, starts Stripe's hosted
 identity-document and matching-selfie verification, and checks the result with
-the API. A user must be verified as at least 21 before creating a purchase.
-The website does not collect or store the ID, selfie, or date of birth; Stripe
-processes them. Verification sessions are not enabled by the website until the
-launch switch is enabled. After verification, the page creates the fixed
+the API. Before each session start or resume, the user must affirm the displayed
+versioned consent checkbox. A user must be verified as at least 21 and have an
+approved portrait review before creating a purchase or using discussions. The
+website does not collect or store the ID, selfie, or date of birth; Stripe
+processes them. An administrator reviews the source images in Stripe's
+restricted Dashboard and records an approval or rejection through the API.
+Verification sessions are not enabled by the website until the launch switch is
+enabled. After verification and portrait approval, the page creates the fixed
 `membership` purchase through the API. It redirects only to Stripe's hosted
 checkout, never collects payment details, and asks the user to sign in again
 after returning. It verifies the saved transaction with the API; a return URL
@@ -122,8 +126,9 @@ operator before starting another purchase. Internal-provider purchases do not
 have a browser checkout flow and require operator reconciliation.
 
 Checkout is **disabled by default** by the `membership-checkout-enabled` meta tag.
-Do not enable it for real payments until the API's documented portrait approval
-launch blocker is implemented and the identity and age controls are verified.
+Do not enable it for real payments until the API's session-bound portrait
+review and the identity, age, and privacy-consent controls are verified and the
+privacy notice and consent wording are approved.
 For isolated
 test-mode validation, point `api-origin` at the test API and set that meta tag to
 `true` on the test site. Configure the API's Stripe test secrets and webhook,

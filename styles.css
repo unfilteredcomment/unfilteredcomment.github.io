@@ -185,6 +185,8 @@ footer p span{margin-left:10px}
 .checkout-note{font-size:14px;line-height:1.6;color:var(--muted)}
 .checkout-panel label{display:grid;gap:8px;margin:18px 0;font-size:13px;font-weight:700}
 .checkout-panel input{width:100%;border:1px solid #8b9580;padding:13px;background:#fff;color:var(--ink);font:inherit}
+.checkout-panel .identity-consent{display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.55}
+.checkout-panel .identity-consent input{width:auto;flex:none;margin:3px 0 0}
 .checkout-panel input:focus{outline:2px solid #738c48;outline-offset:2px}
 .checkout-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .checkout-actions .button{border:0}

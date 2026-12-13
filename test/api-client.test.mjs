@@ -67,11 +67,16 @@ test('admin changes and purchase calls use their defined routes', async () => {
   const { api, calls } = fixture();
   api.setToken('session-token');
   await api.admin.setPaymentProviderEnabled('stripe', true);
+  await api.admin.portraitReviews();
+  await api.admin.decidePortraitReview('123', 'approved');
   await api.transactions.create({ purchase_type: 'membership' }, 'purchase-1');
   assert.equal(calls[0].url, 'https://api.example.com/api/admin/payment-providers/stripe/enabled');
   assert.equal(calls[0].body, '{"enabled":true}');
-  assert.equal(calls[1].url, 'https://api.example.com/api/transactions/create');
-  assert.equal(calls[1].headers['Idempotency-Key'], 'purchase-1');
+  assert.equal(calls[1].url, 'https://api.example.com/api/admin/portrait-reviews');
+  assert.equal(calls[2].url, 'https://api.example.com/api/admin/portrait-reviews/123');
+  assert.equal(calls[2].body, '{"decision":"approved"}');
+  assert.equal(calls[3].url, 'https://api.example.com/api/transactions/create');
+  assert.equal(calls[3].headers['Idempotency-Key'], 'purchase-1');
 });
 
 test('payment provider health checks use public endpoints', async () => {
@@ -88,12 +93,12 @@ test('identity verification requires authentication and uses server-controlled s
   const { api, calls } = fixture();
   await assert.rejects(api.identity.start(), /Authentication token required/);
   api.setToken('session-token');
-  await api.identity.start();
+  await api.identity.start({ identity_consent: true, consent_version: '2026-12-07-v1' });
   await api.identity.check();
   assert.equal(calls[0].url, 'https://api.example.com/api/identity/session');
   assert.equal(calls[1].url, 'https://api.example.com/api/identity/check');
   assert.equal(calls[0].headers.Authorization, 'Bearer session-token');
-  assert.equal(calls[0].body, '{}');
+  assert.equal(calls[0].body, '{"identity_consent":true,"consent_version":"2026-12-07-v1"}');
 });
 
 test('article search, direct discussions and private geographic scopes use defined routes', async () => {

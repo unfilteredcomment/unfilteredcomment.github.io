@@ -16,6 +16,8 @@ const verify = document.querySelector('#checkout-verify');
 const identityStart = document.querySelector('#identity-start');
 const identityCheck = document.querySelector('#identity-check');
 const identityStatus = document.querySelector('#identity-status');
+const identityConsent = document.querySelector('#identity-consent');
+const identityConsentVersion = document.querySelector('meta[name="identity-consent-version"]').content;
 const status = document.querySelector('#checkout-message');
 const locationForm = document.querySelector('#checkout-location');
 const zipInput = document.querySelector('#checkout-zip');
@@ -42,13 +44,17 @@ function render() {
   zipInput.disabled = busy;
   verify.hidden = true;
   start.disabled = true;
-  identityStart.disabled = busy || !user || user.location_required || !enabled || !['not_started', 'requires_input'].includes(identityState);
+  identityStart.disabled = busy || !user || user.location_required || !enabled || !identityConsent.checked ||
+    !['not_started', 'requires_input'].includes(identityState);
   identityCheck.disabled = busy || !user || user.location_required;
   identityStatus.textContent = !user ? 'Sign in to check your verification status.' : ({
     verified: 'Identity and age verified.',
     underage: 'The age requirement was not met. Contact support if this is incorrect.',
     not_started: 'Identity verification has not started.',
     requires_input: 'Complete or resume your identity verification with Stripe.',
+    portrait_review_pending: 'Identity and age verified. An administrator must review your portrait before you can purchase or join discussions.',
+    portrait_review_rejected: 'Portrait review was not approved. Contact support for assistance.',
+    portrait_review_unavailable: 'Identity verification needs operator review. Contact support before continuing.',
     processing: 'Verification is processing. Check again later.',
     canceled: 'Verification was canceled. Contact support.'
   }[identityState] || 'Check your verification status before continuing.');
@@ -106,6 +112,8 @@ function setMode(next) {
   message('');
 }
 
+identityConsent.addEventListener('change', render);
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
   const data = new FormData(form);
@@ -121,6 +129,7 @@ form.addEventListener('submit', async event => {
     form.reset();
     zipInput.value = '';
     identityState = null;
+    identityConsent.checked = false;
     if (user.location_required) {
       message('Submit your self-reported ZIP code to finish account setup.');
       return;
@@ -181,7 +190,10 @@ identityStart.addEventListener('click', async () => {
   render();
   message('Preparing your identity verification…');
   try {
-    const result = await api.identity.start();
+    const result = await api.identity.start({
+      identity_consent: identityConsent.checked,
+      consent_version: identityConsentVersion
+    });
     const url = new URL(result.url);
     if (url.protocol !== 'https:' || url.hostname !== 'verify.stripe.com' ||
         url.port || url.username || url.password) throw new Error('Identity provider returned an untrusted link.');
