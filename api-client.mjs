@@ -82,7 +82,7 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
       me: () => get('/api/auth/me')
     },
     identity: {
-      start: () => write('POST', '/api/identity/session', {}),
+      start: consent => write('POST', '/api/identity/session', consent),
       check: () => write('POST', '/api/identity/check', {})
     },
     posts: {
@@ -137,6 +137,9 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
       postRemovalRequests: () => get('/api/admin/post-removal-requests'),
       decidePostRemoval: (requestId, decision) =>
         write('PATCH', `/api/admin/post-removal-requests/${id(requestId)}`, { decision }),
+      portraitReviews: () => get('/api/admin/portrait-reviews'),
+      decidePortraitReview: (reviewId, decision) =>
+        write('PATCH', `/api/admin/portrait-reviews/${id(reviewId)}`, { decision }),
       commentRemovalRequests: () => get('/api/admin/comment-removal-requests'),
       reconciliation: () => get('/api/admin/reconciliation'),
       paymentProviders: () => get('/api/admin/payment-providers'),
