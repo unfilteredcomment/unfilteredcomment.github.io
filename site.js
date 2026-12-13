@@ -167,13 +167,23 @@ async function openDiscussion(postId) {
   const session = state.session;
   const { post } = await api.posts.get(postId);
   if (session !== state.session || !canReadDiscussions()) return;
-  if (!state.posts.some(item => item.post_id === postId)) state.posts.unshift(post);
+  // Merged discussions resolve to the surviving post, so use the id the API returned.
+  const openId = post.post_id;
+  if (!state.posts.some(item => item.post_id === openId)) state.posts.unshift(post);
   renderDiscussions();
-  history.replaceState(null, '', `#post=${postId}`);
-  const card = document.getElementById(`post-${postId}`);
+  history.replaceState(null, '', `#post=${openId}`);
+  const card = document.getElementById(`post-${openId}`);
   card.focus();
   card.scrollIntoView({ block: 'start', behavior: 'smooth' });
   card.querySelector('.discussion-toggle').click();
+}
+
+function postedText(result) {
+  if (result.post.reward_awarded) return `New article posted. ${result.post.reward_tokens} reward tokens awarded.`;
+  if (result.post.reward_held) {
+    return `New article posted. It overlaps another article, so the ${result.post.reward_tokens}-token reward is held until an administrator reviews it.`;
+  }
+  return 'New article posted. New-post rewards are currently disabled.';
 }
 
 async function searchArticle(event) {
@@ -197,7 +207,9 @@ async function searchArticle(event) {
     state.search = body;
     articleText.value = body.content || '';
     submitForm.hidden = false;
-    message(articleMessage, 'No match found. Include article text below; we will check again before creating a post.');
+    message(articleMessage, result.overlap_review
+      ? 'No exact match, but this text overlaps another article. You can submit it; an administrator will review it before any new-post reward is paid.'
+      : 'No match found. Include article text below; we will check again before creating a post.');
     articleText.focus();
   } catch (error) {
     if (version === state.searchVersion && session === state.session) {
@@ -234,9 +246,7 @@ async function submitArticle(event) {
     if (session !== state.session) return;
     resetSearch();
     await openDiscussion(result.post.post_id);
-    message(articleMessage, result.post.reward_awarded
-      ? `New article posted. ${result.post.reward_tokens} reward tokens awarded.`
-      : 'New article posted. New-post rewards are currently disabled.', 'success');
+    message(articleMessage, postedText(result), 'success');
   } catch (error) {
     if (session !== state.session) return;
     if (error instanceof ApiError && error.status === 409 && error.body.existing_post_id) {

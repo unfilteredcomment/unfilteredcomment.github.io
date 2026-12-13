@@ -61,6 +61,13 @@ containment (including Unicode compatibility normalization). The API does not fe
 remote articles: legacy URL-only submissions and non-overlapping excerpts cannot be
 matched by unseen text. Paste as much article text as possible.
 
+Excerpts that partially overlap another article (at least 11 consecutive distinctive
+words in common, without one containing the other) are still accepted, but `search`
+returns `overlap_review: true` and `posts.create` returns `post.reward_held: true`.
+An administrator then reviews the alarm: dismissing it releases the held reward, while
+merging or removing forfeits it. A merged discussion's id redirects to the surviving
+post, so `posts.get(oldId)` returns that post's `post_id`.
+
 Each discussion has County, State, Region, Country, and All filters. All is available to verified users
 and includes comments without saved locations. Other scopes require a verified account
 and a U.S. ZIP submitted during required first-sign-in setup. Initial coverage is the 50 states and DC;
@@ -70,7 +77,7 @@ are saved, not the ZIP, and none are exposed alongside comments. Location is
 self-reported, can be updated but not cleared, and is never imported from Stripe ID documents or used
 as proof of residence. Filtering uses authors' current saved areas.
 
-Deploy the companion API and its location migration before deploying this website.
+Deploy the companion API and its migrations (location, overlap alarms) before deploying this website.
 No Stripe configuration or additional identity-document fields are needed.
 
 The client holds the bearer token in memory only. Never put API, database or
