@@ -91,7 +91,9 @@ server-enforced; admin calls require an administrator account.
 IDs and pagination cursors must be positive decimal **strings**, not JavaScript
 numbers. Monetary values and token amounts should also be passed as decimal
 strings. Calls return the server's JSON; HTTP errors throw `ApiError` with
-`status` and `body`, while network errors are propagated.
+`status` and `body`, while network errors are propagated. Requests time out after
+15 seconds, including response-body reads, with an explicit error. Requests are
+never automatically retried; preserve mutation keys and payloads as described below.
 
 `comments.create`, `comments.approve`, `posts.requestRemoval`,
 `wallet.consume`, and `transactions.create` require a caller-supplied
@@ -145,6 +147,11 @@ approved portrait review before creating a purchase or using discussions. The
 website does not collect or store the ID, selfie, or date of birth; Stripe
 processes them. An administrator reviews the source images in Stripe's
 restricted Dashboard and records an approval or rejection through the API.
+Checking verification status shows progress, reports the returned state even when
+unchanged, and restores the button after failure so it can be retried. It only
+refreshes the account after a verified result. A status check does not start
+verification or bypass the launch switch; accounts with no session are told why
+they cannot continue while new sessions are disabled.
 Verification sessions are not enabled by the website until the launch switch is
 enabled. After verification and portrait approval, the page creates the fixed
 `membership` purchase through the API ($25 with 3,000 tokens). Active members can

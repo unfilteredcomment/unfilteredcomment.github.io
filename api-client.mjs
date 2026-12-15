@@ -46,22 +46,34 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
     }
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     if (idempotencyKey !== undefined) headers['Idempotency-Key'] = key(idempotencyKey);
-    const response = await fetchImpl(`${url.origin}${path}`, {
-      method,
-      headers,
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-      credentials: 'omit',
-      redirect: 'error'
-    });
-    const text = await response.text();
-    let data;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      throw new Error(`API returned invalid JSON (${response.status})`);
+      const response = await fetchImpl(`${url.origin}${path}`, {
+        method,
+        headers,
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        credentials: 'omit',
+        redirect: 'error',
+        signal: controller.signal
+      });
+      const text = await response.text();
+      let data;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        throw new Error(`API returned invalid JSON (${response.status})`);
+      }
+      if (!response.ok) throw new ApiError(response.status, data);
+      return data;
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error('API request timed out. Check your connection and try again.');
+      }
+      throw error;
+    } finally {
+      clearTimeout(timeout);
     }
-    if (!response.ok) throw new ApiError(response.status, data);
-    return data;
   }
 
   const get = path => request(path);
