@@ -2,6 +2,7 @@ import { ApiError, createApiClient } from './api-client.mjs';
 import { safeExternalUrl } from './url-safety.mjs';
 import { accountStep, applyTheme } from './account.mjs';
 import { initializeMembership } from './membership.js';
+import { createTokenActions } from './token-actions.mjs';
 
 const api = createApiClient(document.querySelector('meta[name="api-origin"]').content);
 const authForm = document.querySelector('#auth-form');
@@ -29,13 +30,27 @@ const locationForm = document.querySelector('#location-form');
 const locationMessage = document.querySelector('#location-message');
 const state = {
   authMode: 'login', user: null, posts: [], nextBefore: null, loadingMore: false,
-  location: null, search: null, session: 0, searchVersion: 0, feedVersion: 0, sort: 'recent'
+  location: null, search: null, session: 0, searchVersion: 0, feedVersion: 0, sort: 'recent',
+  approvedComments: new Set(), removals: new Map()
 };
 const dashboard = document.querySelector('#account-dashboard');
 const settings = document.querySelector('#account-settings');
 const settingsMessage = document.querySelector('#settings-message');
 const themeSelect = document.querySelector('#color-theme');
-const membership = initializeMembership({ api, onUserChange: async user => {
+const tokenActions = createTokenActions({
+  api,
+  getSession: () => state.session,
+  onBalance: wallet => {
+    document.querySelector('#wallet-balance').textContent = `${wallet.token_balance} tokens`;
+    message(document.querySelector('#dashboard-message'), '');
+  },
+  onBalanceError: error => {
+    document.querySelector('#wallet-balance').textContent = 'Unavailable';
+    message(document.querySelector('#dashboard-message'),
+      `Could not reload your balance: ${errorText(error)} Use Refresh balance to try again.`, 'error');
+  }
+});
+const membership = initializeMembership({ api, onBalanceChange: () => tokenActions.refresh(), onUserChange: async user => {
   state.user = user;
   updateAccountView();
   if (accountStep(user) === 'home') {
@@ -80,17 +95,7 @@ async function loadDashboard() {
         if (session === state.session) message(settingsMessage, `Could not load your saved theme: ${errorText(error)}`, 'error');
       }
     })(),
-    (async () => {
-      try {
-        const wallet = await api.wallet.balance();
-        if (session === state.session) document.querySelector('#wallet-balance').textContent = `${wallet.token_balance} tokens`;
-      } catch (error) {
-        if (session === state.session) {
-          document.querySelector('#wallet-balance').textContent = 'Unavailable';
-          message(document.querySelector('#dashboard-message'), `Could not load your balance: ${errorText(error)}`, 'error');
-        }
-      }
-    })()
+    tokenActions.refresh()
   ]);
 }
 
@@ -141,6 +146,10 @@ function openAuthForm(mode) {
 
 function updateAccount() {
   state.session++;
+  tokenActions.reset();
+  state.approvedComments.clear();
+  state.removals.clear();
+  document.querySelector('#wallet-balance').textContent = '';
   state.posts = [];
   state.nextBefore = null;
   state.loadingMore = false;
@@ -304,7 +313,7 @@ async function searchArticle(event) {
 
 async function submitArticle(event) {
   event.preventDefault();
-  if (!state.search) return;
+  if (!state.search || document.querySelector('#article-submit-button').disabled) return;
   const session = state.session;
   const version = state.searchVersion;
   const body = { ...state.search, content: articleText.value.trim() };
@@ -343,6 +352,7 @@ async function submitArticle(event) {
       message(articleMessage, errorText(error), 'error');
     }
   } finally {
+    if (session === state.session && canReadDiscussions()) await tokenActions.refresh();
     button.disabled = false;
     searchButton.disabled = false;
     articleQuery.disabled = false;
@@ -394,6 +404,47 @@ function renderComment(comment) {
   const date = formatDate(comment.created_at);
   if (date) byline.append(document.createTextNode(` · ${date}`));
   item.append(byline, element('p', 'comment-content', comment.content));
+  if (canReadDiscussions()) {
+    const action = `approve:${comment.comment_id}`;
+    const button = element('button', 'text-button comment-uplike',
+      state.approvedComments.has(comment.comment_id) ? 'Upliked' : 'Uplike (1 token)');
+    button.type = 'button';
+    button.disabled = state.approvedComments.has(comment.comment_id) || Boolean(tokenActions.pending(action)?.busy);
+    button.setAttribute('aria-pressed', String(state.approvedComments.has(comment.comment_id)));
+    const status = element('p', 'form-message');
+    status.setAttribute('role', 'status');
+    button.addEventListener('click', async () => {
+      if (button.disabled || !canReadDiscussions()) return;
+      const session = state.session;
+      button.disabled = true;
+      message(status, 'Submitting uplike...');
+      try {
+        await tokenActions.run(action, { comment_id: comment.comment_id },
+          (body, key) => api.comments.approve(body.comment_id, key));
+        if (session !== state.session) return;
+        state.approvedComments.add(comment.comment_id);
+        message(status, 'Upliked. 1 token charged.', 'success');
+      } catch (error) {
+        if (session !== state.session) return;
+        if (error instanceof ApiError && error.status === 400 &&
+            error.message === 'Comment already approved by this user') {
+          state.approvedComments.add(comment.comment_id);
+          message(status, 'You already upliked this comment. No additional tokens charged.');
+        } else {
+          message(status, errorText(error), 'error');
+        }
+      } finally {
+        if (session === state.session) {
+          const approved = state.approvedComments.has(comment.comment_id);
+          button.disabled = approved;
+          button.textContent = approved ? 'Upliked'
+            : tokenActions.pending(action) ? 'Retry uplike (same request)' : 'Uplike (1 token)';
+          button.setAttribute('aria-pressed', String(approved));
+        }
+      }
+    });
+    item.append(button, status);
+  }
   return item;
 }
 
@@ -446,6 +497,7 @@ function addCommentForm(postId, commentsArea) {
     return;
   }
   const form = element('form', 'comment-form');
+  const action = `comment:${postId}`;
   const label = element('label', '', 'Add your perspective');
   const input = element('textarea');
   input.name = 'content';
@@ -453,10 +505,15 @@ function addCommentForm(postId, commentsArea) {
   input.maxLength = 5000;
   input.required = true;
   input.placeholder = 'Keep it thoughtful and on topic.';
+  const pending = tokenActions.pending(action);
+  if (pending) input.value = pending.body.content;
+  input.readOnly = Boolean(pending);
   label.append(input);
   const actions = element('div', 'comment-form-actions');
   const submit = element('button', 'button button-light', 'Post comment');
   submit.type = 'submit';
+  submit.disabled = Boolean(pending?.busy);
+  if (pending) submit.textContent = 'Retry comment (same request)';
   actions.append(submit, element('span', 'comment-cost', 'A top-level comment costs 2 tokens.'));
   const status = element('p', 'form-message');
   status.setAttribute('role', 'status');
@@ -464,23 +521,101 @@ function addCommentForm(postId, commentsArea) {
   form.append(label, actions, status);
   form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (submit.disabled || !canReadDiscussions()) return;
+    const session = state.session;
     submit.disabled = true;
+    input.readOnly = true;
     message(status, 'Posting comment…');
     try {
-      await api.comments.create(
-        { post_id: postId, content: input.value.trim() },
-        crypto.randomUUID()
-      );
+      await tokenActions.run(action, { post_id: postId, content: input.value.trim() },
+        (body, key) => api.comments.create(body, key));
+      if (session !== state.session) return;
       input.value = '';
       await loadComments(postId, commentsArea);
       message(status, 'Comment posted.', 'success');
     } catch (error) {
-      message(status, errorText(error), 'error');
+      if (session === state.session) message(status, errorText(error), 'error');
     } finally {
-      submit.disabled = false;
+      if (session === state.session) {
+        submit.disabled = false;
+        input.readOnly = Boolean(tokenActions.pending(action));
+        submit.textContent = input.readOnly ? 'Retry comment (same request)' : 'Post comment';
+      }
     }
   });
   commentsArea.append(form);
+}
+
+function addRemovalForm(postId, card) {
+  if (!canReadDiscussions()) return;
+  const details = element('details', 'post-removal');
+  details.append(element('summary', '', 'Request post removal (30,000 tokens)'));
+  const form = element('form', 'removal-form');
+  const action = `removal:${postId}`;
+  const label = element('label', '', 'Reason for requesting removal');
+  const input = element('textarea');
+  input.name = 'reason';
+  input.rows = 3;
+  input.required = true;
+  label.append(input);
+  const consentLabel = element('label', 'removal-consent');
+  const consent = element('input');
+  consent.type = 'checkbox';
+  consent.required = true;
+  consentLabel.append(consent, document.createTextNode(
+    'I authorize a non-refundable 30,000-token charge. Removal may require administrator approval.'));
+  const button = element('button', 'button button-outline', 'Pay 30,000 tokens and request removal');
+  button.type = 'submit';
+  const status = element('p', 'form-message');
+  status.setAttribute('role', 'status');
+  const pending = tokenActions.pending(action);
+  const submitted = state.removals.get(postId);
+  if (pending) {
+    input.value = pending.body.reason;
+    consent.checked = true;
+    button.textContent = 'Retry removal (same request)';
+  }
+  input.readOnly = Boolean(pending || submitted);
+  consent.disabled = Boolean(pending || submitted);
+  button.disabled = Boolean(pending?.busy || submitted);
+  if (submitted) message(status, 'Removal request pending review. 30,000 tokens charged.', 'success');
+  form.append(label, consentLabel, button, status);
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (button.disabled || !canReadDiscussions()) return;
+    const session = state.session;
+    button.disabled = true;
+    input.readOnly = true;
+    consent.disabled = true;
+    message(status, 'Submitting paid removal request...');
+    try {
+      const result = await tokenActions.run(action, { post_id: postId, reason: input.value.trim() },
+        (body, key) => api.posts.requestRemoval(body.post_id, body.reason, key));
+      if (session !== state.session) return;
+      state.removals.set(postId, result.removal_request);
+      if (result.removal_request.status === 'approved') {
+        state.posts = state.posts.filter(post => post.post_id !== postId);
+        renderDiscussions();
+        message(discussionStatus, 'Post removed. 30,000 tokens charged.', 'success');
+      } else {
+        message(status, 'Removal request pending review. 30,000 tokens charged.', 'success');
+      }
+    } catch (error) {
+      if (session === state.session) message(status, errorText(error), 'error');
+    } finally {
+      if (session === state.session) {
+        const retained = Boolean(tokenActions.pending(action));
+        const submitted = state.removals.has(postId);
+        input.readOnly = retained || submitted;
+        consent.disabled = retained || submitted;
+        button.disabled = submitted;
+        button.textContent = submitted ? 'Removal requested'
+          : retained ? 'Retry removal (same request)' : 'Pay 30,000 tokens and request removal';
+      }
+    }
+  });
+  details.append(form);
+  card.append(details);
 }
 
 function discussionCard(post) {
@@ -554,6 +689,7 @@ function discussionCard(post) {
   });
   header.append(meta, source);
   card.append(header, commentsButton, commentsArea);
+  addRemovalForm(post.post_id, card);
   return card;
 }
 
@@ -617,7 +753,19 @@ locationForm.addEventListener('submit', event => {
   event.preventDefault();
   saveLocation(document.querySelector('#location-zip').value);
 });
-document.querySelector('#refresh-discussions').addEventListener('click', () => loadDiscussions());
+document.querySelector('#refresh-discussions').addEventListener('click', () => {
+  loadDiscussions();
+  if (canReadDiscussions()) tokenActions.refresh();
+});
+document.querySelector('#refresh-balance').addEventListener('click', () => {
+  if (canReadDiscussions()) tokenActions.refresh();
+});
+function refreshVisibleBalance() {
+  if (canReadDiscussions() && document.visibilityState === 'visible') tokenActions.refresh();
+}
+window.addEventListener('focus', refreshVisibleBalance);
+document.addEventListener('visibilitychange', refreshVisibleBalance);
+setInterval(refreshVisibleBalance, 15000);
 loadMoreButton.addEventListener('click', () => loadDiscussions({ append: true }));
 document.querySelector('#feed-sort').addEventListener('change', event => {
   state.sort = event.target.value;

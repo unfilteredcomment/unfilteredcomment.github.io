@@ -121,6 +121,26 @@ to `connect-src` in `index.html` on the test deployment.
 
 ## Account homepage and preferences
 
+Signed-in, verified active members can use **Uplike (1 token)** on each comment
+and **Request post removal (30,000 tokens)** on each discussion. Removal requires
+a reason and explicit consent to the non-refundable fee. The response distinguishes
+a pending administrator review from immediate removal; submitting a request does
+not otherwise hide the discussion.
+
+The homepage reloads the authoritative wallet after comment, uplike, post and
+removal attempts and payment verification, including uncertain responses that may
+have followed a committed charge. Failed reloads show `Unavailable` with an explicit
+error instead of leaving a stale balance. Members can select **Refresh balance**;
+visible account pages also refresh every 15 seconds and when focused, including
+rewards received from other members.
+
+Comment, uplike and removal retries retain the original idempotency key and payload
+in the current signed-in tab, including across feed rerenders. An uncertain comment
+or removal keeps its text read-only until retried. Do not sign out or reload while
+an action has an uncertain result; check the wallet ledger or contact support before
+submitting it again in a new session. Signing out clears private UI state and late
+responses cannot overwrite the next account's balance.
+
 Completed members are taken directly to the account homepage on login, with their
 token balance, discussion feed, token top-up and Settings menu. Settings can reopen
 the ZIP form to update the saved area; it stays hidden on normal logins.

@@ -12,7 +12,7 @@ const identityMessages = {
   canceled: 'Verification was canceled. Contact support.'
 };
 
-export function initializeMembership({ api, onUserChange }) {
+export function initializeMembership({ api, onUserChange, onBalanceChange = async () => {} }) {
   const panel = document.querySelector('#account-checkout');
   const enabled = document.querySelector('meta[name="membership-checkout-enabled"]').content === 'true';
   const consentVersion = document.querySelector('meta[name="identity-consent-version"]').content;
@@ -198,7 +198,10 @@ export function initializeMembership({ api, onUserChange }) {
     } catch (error) {
       if (request === generation) message(`Could not finish payment verification: ${error.message} Check again or contact support.`, true);
     } finally {
-      if (request === generation) { busy = false; render(); }
+      if (request === generation) {
+        await onBalanceChange();
+        if (request === generation) { busy = false; render(); }
+      }
     }
   });
   close.addEventListener('click', () => { panel.hidden = true; });

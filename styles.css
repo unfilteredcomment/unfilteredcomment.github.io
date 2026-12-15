@@ -156,6 +156,15 @@ footer p span{margin-left:10px}
 .comment-form textarea{resize:vertical;min-height:86px}
 .comment-form-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .comment-cost{color:#c1c9b9;font-size:12px}
+.comment-uplike{margin-top:12px}
+.post-removal{margin-top:18px;padding-top:16px;border-top:1px solid var(--account-border,#56604f)}
+.post-removal summary{cursor:pointer;font-size:13px;font-weight:700}
+.removal-form>label{display:grid;gap:8px;margin:14px 0;font-size:13px;line-height:1.6}
+.removal-form textarea{width:100%;padding:12px;resize:vertical;font:inherit}
+.removal-form .removal-consent{display:flex;align-items:start;gap:10px}
+.removal-consent input{margin-top:5px;flex-shrink:0}
+.removal-form :is(textarea,input,button):focus-visible,.post-removal summary:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.wallet-summary p{margin:0 0 8px}
 .load-more{margin-top:18px}
 .article-tools{margin:24px 0;padding:24px;background:#30382f;border:1px solid #56604f}
 .article-tools[hidden],.article-tools [hidden]{display:none}
