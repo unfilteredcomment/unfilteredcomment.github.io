@@ -40,7 +40,10 @@ test('mutation calls send the correct body and caller-supplied idempotency key',
   assert.equal(calls[0].headers['Idempotency-Key'], 'action-1');
   assert.equal(calls[0].headers['Content-Type'], 'application/json');
   assert.equal(calls[0].body, JSON.stringify(body));
-  assert.deepEqual(calls[0], calls[1]);
+  const { signal: firstSignal, ...firstCall } = calls[0];
+  const { signal: secondSignal, ...secondCall } = calls[1];
+  assert.notEqual(firstSignal, secondSignal);
+  assert.deepEqual(firstCall, secondCall);
   assert.throws(() => api.comments.create(body), /Idempotency key/);
 });
 
@@ -139,4 +142,29 @@ test('account preferences and popular feed use authenticated server routes', asy
   assert.equal(calls[1].method, 'PATCH');
   assert.equal(calls[2].url, 'https://api.example.com/api/posts/?before=123&sort=popular');
   assert.throws(() => api.posts.list({ sort: 'invalid' }), /Invalid discussion sort/);
+});
+
+test('requests time out during both connection and response-body reads', async t => {
+  for (const phase of ['connection', 'body']) {
+    await t.test(phase, async t => {
+      t.mock.timers.enable({ apis: ['setTimeout'] });
+      let signal;
+      const waitForAbort = () => new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+      const api = createApiClient('https://api.example.com', {
+        fetch: async (_url, options) => {
+          signal = options.signal;
+          if (phase === 'connection') return waitForAbort();
+          return { ok: true, status: 200, text: waitForAbort };
+        }
+      });
+      const request = api.health();
+      const rejected = assert.rejects(request, /API request timed out/);
+      await Promise.resolve();
+      t.mock.timers.tick(15000);
+      await rejected;
+      assert.equal(signal.aborted, true);
+    });
+  }
 });

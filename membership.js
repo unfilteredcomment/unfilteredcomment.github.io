@@ -1,5 +1,17 @@
 import { createMembershipCheckout } from './checkout.mjs';
 
+const identityMessages = {
+  verified: 'Identity and age verified.',
+  not_started: 'Identity verification has not started.',
+  requires_input: 'Complete or resume verification with Stripe.',
+  portrait_review_pending: 'An administrator must approve your portrait before checkout.',
+  portrait_review_rejected: 'Portrait review was not approved. Contact support.',
+  portrait_review_unavailable: 'Verification needs operator review. Contact support.',
+  processing: 'Verification is processing. Check again later.',
+  underage: 'The age requirement was not met. Contact support if this is incorrect.',
+  canceled: 'Verification was canceled. Contact support.'
+};
+
 export function initializeMembership({ api, onUserChange }) {
   const panel = document.querySelector('#account-checkout');
   const enabled = document.querySelector('meta[name="membership-checkout-enabled"]').content === 'true';
@@ -16,6 +28,7 @@ export function initializeMembership({ api, onUserChange }) {
   let identityState = null;
   let purchaseType = 'membership';
   let busy = false;
+  let checkingIdentity = false;
   let generation = 0;
   let checkout;
   let storageError;
@@ -36,6 +49,8 @@ export function initializeMembership({ api, onUserChange }) {
   function render() {
     identityStart.disabled = true;
     identityCheck.disabled = busy || !user || user.location_required;
+    identityCheck.textContent = checkingIdentity ? 'Checking verification...' : 'Check verification status';
+    panel.setAttribute('aria-busy', String(busy));
     start.disabled = true;
     verify.hidden = true;
     verify.disabled = busy;
@@ -48,17 +63,9 @@ export function initializeMembership({ api, onUserChange }) {
       : 'Annual membership: $25 per year, including 3,000 tokens. Renewal is manual.';
     document.querySelector('.setup-steps').hidden = purchaseType === 'token_top_up';
     document.querySelector('#checkout-identity').hidden = identityState === 'verified';
-    document.querySelector('#identity-status').textContent = ({
-      verified: 'Identity and age verified.',
-      not_started: 'Identity verification has not started.',
-      requires_input: 'Complete or resume verification with Stripe.',
-      portrait_review_pending: 'An administrator must approve your portrait before checkout.',
-      portrait_review_rejected: 'Portrait review was not approved. Contact support.',
-      portrait_review_unavailable: 'Verification needs operator review. Contact support.',
-      processing: 'Verification is processing. Check again later.',
-      underage: 'The age requirement was not met. Contact support if this is incorrect.',
-      canceled: 'Verification was canceled. Contact support.'
-    })[identityState] || 'Check your identity verification status to continue.';
+    document.querySelector('#identity-status').textContent = checkingIdentity
+      ? 'Checking your verification status...'
+      : identityMessages[identityState] || 'Check your identity verification status to continue.';
     availability.textContent = enabled
       ? 'Payment is handled by Stripe. A return link alone does not confirm payment.'
       : 'Purchases and new identity sessions are not open yet. Your account setup is saved; check back when checkout launches.';
@@ -96,15 +103,27 @@ export function initializeMembership({ api, onUserChange }) {
     if (!user || user.location_required || busy) return;
     const request = generation;
     busy = true;
+    checkingIdentity = true;
+    message('Checking your verification status...');
     render();
     try {
       const result = await api.identity.check();
       if (request !== generation) return;
       identityState = result.status;
+      if (identityState !== 'verified') {
+        message(identityState === 'not_started'
+          ? `${identityMessages.not_started} ${enabled
+            ? 'Select Verify with Stripe to begin after providing consent.'
+            : 'New verification sessions are currently disabled, so you cannot continue yet.'}`
+          : identityMessages[identityState] || 'Verification is not complete. Contact support if this status persists.');
+        return;
+      }
+      message('Identity and age verified. Refreshing your account...');
       const current = (await api.auth.me()).user;
       if (request !== generation) return;
       user = current;
       await onUserChange(current);
+      if (request === generation) message('Identity and age verified. Your account status is up to date.');
     } catch (error) {
       if (request === generation) {
         identityState = null;
@@ -113,6 +132,7 @@ export function initializeMembership({ api, onUserChange }) {
     } finally {
       if (request === generation) {
         busy = false;
+        checkingIdentity = false;
         render();
       }
     }
@@ -189,6 +209,7 @@ export function initializeMembership({ api, onUserChange }) {
       user = null;
       identityState = null;
       busy = false;
+      checkingIdentity = false;
       consent.checked = false;
       panel.hidden = true;
       message('');
@@ -197,6 +218,7 @@ export function initializeMembership({ api, onUserChange }) {
     async show(current, type = 'membership') {
       generation++;
       busy = false;
+      checkingIdentity = false;
       user = current;
       purchaseType = type;
       identityState = null;
