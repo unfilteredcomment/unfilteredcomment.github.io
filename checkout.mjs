@@ -20,7 +20,8 @@ export function createMembershipCheckout({ api, storage, locks, randomUUID }) {
     if (!record || typeof record.key !== 'string' || !/^[\x21-\x7e]{1,255}$/.test(record.key) ||
         (record.transactionId !== undefined &&
           (typeof record.transactionId !== 'string' || !/^[1-9]\d*$/.test(record.transactionId))) ||
-        (record.provider !== undefined && !['stripe', 'internal'].includes(record.provider))) {
+        (record.provider !== undefined && !['stripe', 'internal'].includes(record.provider)) ||
+        (record.purchaseType !== undefined && !['membership', 'token_top_up'].includes(record.purchaseType))) {
       throw new Error('Saved checkout information is invalid. Contact support before starting another purchase.');
     }
     return record;
@@ -39,22 +40,30 @@ export function createMembershipCheckout({ api, storage, locks, randomUUID }) {
 
   return {
     read,
-    start(userId) {
+    start(userId, purchaseType = 'membership', isCurrent = () => true) {
       return locked(userId, async () => {
+        if (!isCurrent()) throw new Error('Checkout account changed. Sign in again.');
+        if (!['membership', 'token_top_up'].includes(purchaseType)) {
+          throw new Error('Invalid purchase type.');
+        }
         let record = read(userId);
+        if (record && (record.purchaseType || 'membership') !== purchaseType) {
+          throw new Error('A different purchase is already pending. Resume or verify it before starting another.');
+        }
         if (record?.provider === 'internal') {
           throw new Error('This purchase is awaiting an internal payment. Contact support before starting another.');
         }
         if (!record) {
           const { payment_provider: provider } = await api.transactions.provider();
+          if (!isCurrent()) throw new Error('Checkout account changed. Sign in again.');
           if (provider?.active_provider !== 'stripe' ||
               !provider.providers?.some(item => item.provider === 'stripe' && item.enabled && item.is_active)) {
             throw new Error('Stripe checkout is not currently available.');
           }
-          record = { key: randomUUID() };
+          record = { key: randomUUID(), purchaseType };
           write(userId, record);
         }
-        const result = await api.transactions.create({ purchase_type: 'membership' }, record.key);
+        const result = await api.transactions.create({ purchase_type: purchaseType }, record.key);
         const transactionId = result.transaction?.transaction_id;
         const provider = result.transaction?.payment_provider;
         if (typeof transactionId !== 'string' || !/^[1-9]\d*$/.test(transactionId) ||
@@ -79,8 +88,9 @@ export function createMembershipCheckout({ api, storage, locks, randomUUID }) {
         return url.href;
       });
     },
-    verify(userId) {
+    verify(userId, isCurrent = () => true) {
       return locked(userId, async () => {
+        if (!isCurrent()) throw new Error('Checkout account changed. Sign in again.');
         const record = read(userId);
         if (!record?.transactionId) {
           throw new Error('No saved transaction is available to verify. Resume checkout or contact support.');

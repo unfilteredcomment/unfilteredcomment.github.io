@@ -126,3 +126,17 @@ test('article search, direct discussions and private geographic scopes use defin
   assert.equal(calls[6].headers.Authorization, 'Bearer session-token');
   assert.throws(() => api.posts.comments('123', { scope: 'arbitrary' }), /Invalid comment scope/);
 });
+
+test('account preferences and popular feed use authenticated server routes', async () => {
+  const { api, calls } = fixture();
+  await assert.rejects(api.profile.preferences(), /Authentication token required/);
+  api.setToken('session-token');
+  await api.profile.preferences();
+  await api.profile.setPreferences('dark');
+  await api.posts.list({ sort: 'popular', before: '123' });
+  assert.equal(calls[0].url, 'https://api.example.com/api/profile/preferences');
+  assert.equal(calls[1].body, '{"color_theme":"dark"}');
+  assert.equal(calls[1].method, 'PATCH');
+  assert.equal(calls[2].url, 'https://api.example.com/api/posts/?before=123&sort=popular');
+  assert.throws(() => api.posts.list({ sort: 'invalid' }), /Invalid discussion sort/);
+});

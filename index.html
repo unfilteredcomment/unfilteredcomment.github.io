@@ -4,8 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191a18">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src https://token-system-api.fly.dev http://localhost:* http://127.0.0.1:*; form-action 'self'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
   <meta name="description" content="UnfilteredComment is a space for thoughtful, independent commentary on the stories shaping our world.">
   <meta name="api-origin" content="https://token-system-api.fly.dev">
+  <meta name="membership-checkout-enabled" content="false">
+  <meta name="identity-consent-version" content="2026-12-07-v1">
   <title>UnfilteredComment — Your voice belongs in the conversation</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -70,11 +74,11 @@
 
     <section class="section explore" id="explore">
       <div class="container">
-        <div class="section-heading community-heading">
+        <div class="section-heading community-heading" id="community-intro">
           <div><p class="section-label">03 / THE CONVERSATION</p><h2>Different voices.<br><em>One bigger picture.</em></h2></div>
           <p>Sign in and verify your account to read the source and explore the conversation. Posting and commenting also require active membership.</p>
         </div>
-        <div class="community-toolbar">
+        <div class="community-toolbar" id="account-home">
           <div>
             <p class="community-eyebrow">YOUR ACCOUNT</p>
             <p id="account-status" class="account-status" aria-live="polite">You’re browsing as a guest.</p>
@@ -85,6 +89,63 @@
             <button class="button button-outline" id="sign-out-button" type="button" hidden>Sign out</button>
           </div>
         </div>
+        <section id="account-dashboard" hidden aria-labelledby="dashboard-title">
+          <div class="dashboard-welcome">
+            <div><p class="community-eyebrow">YOUR HOME</p><h2 id="dashboard-title">Welcome back.</h2><p id="dashboard-summary"></p></div>
+            <p class="wallet-summary">Token balance <strong id="wallet-balance" aria-live="polite">Loading...</strong></p>
+          </div>
+          <nav class="account-menu" aria-label="Account navigation">
+            <a href="#verified-discussions">Discussion feed</a>
+            <a href="#article-search-tools">Start a discussion</a>
+            <button type="button" id="buy-tokens-button">Buy more tokens</button>
+            <button type="button" id="settings-button" aria-expanded="false" aria-controls="account-settings">Settings</button>
+          </nav>
+          <p id="dashboard-message" class="form-message" role="status"></p>
+          <section id="account-settings" hidden aria-labelledby="settings-title">
+            <h3 id="settings-title">Your settings</h3>
+            <form id="theme-form">
+              <label for="color-theme">Website color theme</label>
+              <select id="color-theme" name="color_theme">
+                <option value="system">Match device</option>
+                <option value="light">Light</option>
+                <option value="dark">Dark</option>
+              </select>
+              <button class="button button-light" type="submit">Save theme</button>
+            </form>
+            <p class="form-note">Your theme is saved to your account and follows you when you sign in on another device.</p>
+            <button class="text-button" type="button" id="edit-location-button">Update ZIP-code area</button>
+            <p id="settings-message" class="form-message" role="status"></p>
+          </section>
+        </section>
+        <section id="account-checkout" class="account-checkout" hidden aria-labelledby="checkout-title">
+          <p class="community-eyebrow">FINISH YOUR ACCOUNT SETUP</p>
+          <h3 id="checkout-title" tabindex="-1">Confirm your membership</h3>
+          <ol class="setup-steps" aria-label="Account setup steps">
+            <li>Save ZIP-code area</li><li>Verify identity and age</li><li>Confirm paid membership</li>
+          </ol>
+          <p id="checkout-plan">Annual membership: $25 per year, including 3,000 tokens. Renewal is manual.</p>
+          <p class="form-note">Need more later? Active members can top up 2,500 tokens for $20 from their account homepage. A top-level comment costs 2 tokens. Membership and token purchases are non-refundable. Tokens and membership are credited only after the server verifies payment.</p>
+          <div id="checkout-identity">
+            <h3>Identity and age verification</h3>
+            <p class="form-note">Saving a ZIP code is not identity verification. You must be at least 21, complete Stripe's hosted ID and selfie verification, and receive portrait approval before checkout. We do not collect your ID images or date of birth here.</p>
+            <label class="identity-consent">
+              <input id="identity-consent" type="checkbox">
+              <span>I agree to have Unfiltered Comment send my identity document and selfie to Stripe Identity to verify that the document matches me and establish whether I am at least 21. Stripe processes this information under its own privacy and retention terms. Unfiltered Comment does not store my document images or date of birth. I can stop before submitting my documents and can request deletion through the privacy contact in the Privacy Notice.</span>
+            </label>
+            <p id="identity-status" class="form-note" role="status"></p>
+            <div class="account-actions">
+              <button class="button button-light" id="identity-start" type="button" disabled>Verify with Stripe</button>
+              <button class="button button-outline" id="identity-check" type="button" disabled>Check verification status</button>
+            </div>
+          </div>
+          <p id="checkout-availability" class="form-note"></p>
+          <div class="account-actions">
+            <button class="button button-light" id="checkout-start" type="button" disabled>Continue to Stripe</button>
+            <button class="button button-outline" id="checkout-verify" type="button" hidden>Check payment status</button>
+            <button class="text-button" id="checkout-close" type="button" hidden>Back to account home</button>
+          </div>
+          <p id="checkout-message" class="form-message" role="status" aria-live="polite"></p>
+        </section>
         <form class="auth-form" id="auth-form" hidden>
           <div class="auth-form-heading">
             <div><p class="community-eyebrow" id="auth-mode-label">ACCOUNT</p><h3 id="auth-title">Sign in</h3></div>
@@ -126,19 +187,22 @@
           <p class="form-message" id="article-message" role="status" aria-live="polite"></p>
           </div>
           <form id="location-form">
-            <h3>Your comment surroundings (required)</h3>
+            <h3>Set your discussion area</h3>
             <p class="form-note">On your first sign-in, submit your U.S. ZIP code to finish account setup before using account features. You can update it later. We save only its approximate county, state, Census region, and country, not your ZIP. This is self-reported, not verified residence, and is separate from Stripe and your ID. ZIP codes can cross county boundaries.</p>
             <label for="location-zip">U.S. ZIP code (50 states and DC)</label>
             <div class="article-search-row">
               <input id="location-zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{5}" maxlength="5" required>
-              <button class="button button-light" type="submit">Save location</button>
+              <button class="button button-light" type="submit">Save area and continue</button>
             </div>
             <p class="form-message" id="location-message" role="status" aria-live="polite"></p>
           </form>
         </section>
         <section id="verified-discussions" aria-label="Discussions" hidden>
         <div class="discussion-heading">
-          <div><p class="community-eyebrow">DISCUSSIONS</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite"></p></div>
+          <div><p class="community-eyebrow">YOUR DISCUSSION FEED</p><p id="discussion-status" class="discussion-status" role="status" aria-live="polite"></p></div>
+          <label class="feed-sort" for="feed-sort">Show
+            <select id="feed-sort"><option value="recent">Current discussions</option><option value="popular">Popular threads</option></select>
+          </label>
           <button class="button button-outline" id="refresh-discussions" type="button">Refresh</button>
         </div>
         <div class="discussion-list" id="discussion-list" aria-live="polite"></div>

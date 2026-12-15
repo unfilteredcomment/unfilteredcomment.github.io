@@ -1,278 +1,219 @@
-import { createApiClient } from './api-client.mjs';
 import { createMembershipCheckout } from './checkout.mjs';
 
-const api = createApiClient(document.querySelector('meta[name="api-origin"]').content);
-const enabled = document.querySelector('meta[name="membership-checkout-enabled"]').content === 'true';
-const form = document.querySelector('#checkout-auth');
-const usernameField = document.querySelector('#checkout-username-field');
-const authSubmit = document.querySelector('#checkout-auth-submit');
-const authSwitch = document.querySelector('#checkout-auth-switch');
-const account = document.querySelector('#checkout-account');
-const accountStatus = document.querySelector('#checkout-account-status');
-const signOut = document.querySelector('#checkout-sign-out');
-const availability = document.querySelector('#checkout-availability');
-const start = document.querySelector('#checkout-start');
-const verify = document.querySelector('#checkout-verify');
-const identityStart = document.querySelector('#identity-start');
-const identityCheck = document.querySelector('#identity-check');
-const identityStatus = document.querySelector('#identity-status');
-const identityConsent = document.querySelector('#identity-consent');
-const identityConsentVersion = document.querySelector('meta[name="identity-consent-version"]').content;
-const status = document.querySelector('#checkout-message');
-const locationForm = document.querySelector('#checkout-location');
-const zipInput = document.querySelector('#checkout-zip');
-let returnState = new URL(location.href).searchParams.get('checkout');
-let mode = 'login';
-let user = null;
-let identityState = null;
-let busy = false;
-let checkout;
-
-function message(text, error = false) {
-  status.textContent = text;
-  status.classList.toggle('is-error', error);
-}
-
-function render() {
-  form.hidden = Boolean(user);
-  account.hidden = !user;
-  authSubmit.disabled = busy;
-  authSwitch.disabled = busy;
-  signOut.disabled = busy;
-  locationForm.hidden = !user?.location_required;
-  locationForm.querySelector('button').disabled = busy;
-  zipInput.disabled = busy;
-  verify.hidden = true;
-  start.disabled = true;
-  identityStart.disabled = busy || !user || user.location_required || !enabled || !identityConsent.checked ||
-    !['not_started', 'requires_input'].includes(identityState);
-  identityCheck.disabled = busy || !user || user.location_required;
-  identityStatus.textContent = !user ? 'Sign in to check your verification status.' : ({
-    verified: 'Identity and age verified.',
-    underage: 'The age requirement was not met. Contact support if this is incorrect.',
-    not_started: 'Identity verification has not started.',
-    requires_input: 'Complete or resume your identity verification with Stripe.',
-    portrait_review_pending: 'Identity and age verified. An administrator must review your portrait before you can purchase or join discussions.',
-    portrait_review_rejected: 'Portrait review was not approved. Contact support for assistance.',
-    portrait_review_unavailable: 'Identity verification needs operator review. Contact support before continuing.',
-    processing: 'Verification is processing. Check again later.',
-    canceled: 'Verification was canceled. Contact support.'
-  }[identityState] || 'Check your verification status before continuing.');
-  availability.textContent = enabled
-    ? 'Sign in to continue to secure Stripe Checkout.'
-    : 'Checkout is not open yet. Identity and age verification must be completed before launch.';
-  if (!user) return;
-  accountStatus.textContent = `Signed in as ${user.username}. ${user.membership_active ? 'Membership active.' : 'No active membership.'}`;
-  if (user.location_required) {
-    availability.textContent = 'Submit your ZIP code above to finish account setup before verification or checkout.';
-    return;
-  }
-  let pending;
+export function initializeMembership({ api, onUserChange }) {
+  const panel = document.querySelector('#account-checkout');
+  const enabled = document.querySelector('meta[name="membership-checkout-enabled"]').content === 'true';
+  const consentVersion = document.querySelector('meta[name="identity-consent-version"]').content;
+  const consent = document.querySelector('#identity-consent');
+  const identityStart = document.querySelector('#identity-start');
+  const identityCheck = document.querySelector('#identity-check');
+  const start = document.querySelector('#checkout-start');
+  const verify = document.querySelector('#checkout-verify');
+  const close = document.querySelector('#checkout-close');
+  const status = document.querySelector('#checkout-message');
+  const availability = document.querySelector('#checkout-availability');
+  let user = null;
+  let identityState = null;
+  let purchaseType = 'membership';
+  let busy = false;
+  let generation = 0;
+  let checkout;
+  let storageError;
   try {
-    pending = checkout.read(user.user_id);
+    checkout = createMembershipCheckout({
+      api, storage: window.localStorage, locks: navigator.locks,
+      randomUUID: () => crypto.randomUUID()
+    });
   } catch (error) {
-    message(error.message, true);
-    return;
+    storageError = error;
   }
-  if (pending) {
-    availability.textContent = 'A purchase is in progress for this account. Resume the same checkout or check its payment status; do not start a second purchase.';
-    verify.hidden = !pending.transactionId;
+
+  function message(text, error = false) {
+    status.textContent = text;
+    status.classList.toggle('is-error', error);
+  }
+
+  function render() {
+    identityStart.disabled = true;
+    identityCheck.disabled = busy || !user || user.location_required;
+    start.disabled = true;
+    verify.hidden = true;
     verify.disabled = busy;
-    start.textContent = 'Resume Stripe checkout';
-  } else {
-    start.textContent = 'Continue to Stripe';
-  }
-  if (returnState === 'success') {
-    availability.textContent = pending?.transactionId
-      ? 'Returning from checkout does not confirm payment. Check its status below.'
-      : 'No saved transaction was found for this account. Sign in with the purchasing account or contact support.';
-  } else if (returnState === 'cancel') {
-    availability.textContent = pending
-      ? 'Checkout was not completed. You can resume the same purchase or check its status.'
-      : 'No saved transaction was found for this account. Sign in with the purchasing account or contact support.';
-  }
-  if (!enabled) {
-    availability.textContent += ' New checkout is not open yet.';
-  }
-  start.disabled = busy || !enabled || identityState !== 'verified' || returnState === 'success' ||
-    (returnState === 'cancel' && !pending) || pending?.provider === 'internal';
-}
-
-function setMode(next) {
-  mode = next;
-  const registering = mode === 'register';
-  usernameField.hidden = !registering;
-  usernameField.querySelector('input').required = registering;
-  const password = form.querySelector('[name="password"]');
-  password.autocomplete = registering ? 'new-password' : 'current-password';
-  password.minLength = registering ? 8 : 0;
-  document.querySelector('#account-title').textContent = registering ? 'Create your account.' : 'Sign in to continue.';
-  authSubmit.textContent = registering ? 'Create account' : 'Sign in';
-  authSwitch.textContent = registering ? 'Already have an account? Sign in' : 'Create an account';
-  message('');
-}
-
-identityConsent.addEventListener('change', render);
-
-form.addEventListener('submit', async event => {
-  event.preventDefault();
-  const data = new FormData(form);
-  const credentials = { email: String(data.get('email')).trim(), password: String(data.get('password')) };
-  if (mode === 'register') credentials.username = String(data.get('username')).trim();
-  busy = true;
-  render();
-  message(mode === 'register' ? 'Creating your account…' : 'Signing in…');
-  try {
-    const result = mode === 'register' ? await api.auth.register(credentials) : await api.auth.login(credentials);
-    api.setToken(result.token);
-    user = result.user;
-    form.reset();
-    zipInput.value = '';
-    identityState = null;
-    identityConsent.checked = false;
-    if (user.location_required) {
-      message('Submit your self-reported ZIP code to finish account setup.');
+    close.hidden = !user?.membership_active;
+    close.disabled = busy;
+    document.querySelector('#checkout-title').textContent =
+      purchaseType === 'token_top_up' ? 'Top up your tokens' : 'Confirm your membership';
+    document.querySelector('#checkout-plan').textContent = purchaseType === 'token_top_up'
+      ? 'Token top-up: $20 for 2,500 tokens. An active membership is required.'
+      : 'Annual membership: $25 per year, including 3,000 tokens. Renewal is manual.';
+    document.querySelector('.setup-steps').hidden = purchaseType === 'token_top_up';
+    document.querySelector('#checkout-identity').hidden = identityState === 'verified';
+    document.querySelector('#identity-status').textContent = ({
+      verified: 'Identity and age verified.',
+      not_started: 'Identity verification has not started.',
+      requires_input: 'Complete or resume verification with Stripe.',
+      portrait_review_pending: 'An administrator must approve your portrait before checkout.',
+      portrait_review_rejected: 'Portrait review was not approved. Contact support.',
+      portrait_review_unavailable: 'Verification needs operator review. Contact support.',
+      processing: 'Verification is processing. Check again later.',
+      underage: 'The age requirement was not met. Contact support if this is incorrect.',
+      canceled: 'Verification was canceled. Contact support.'
+    })[identityState] || 'Check your identity verification status to continue.';
+    availability.textContent = enabled
+      ? 'Payment is handled by Stripe. A return link alone does not confirm payment.'
+      : 'Purchases and new identity sessions are not open yet. Your account setup is saved; check back when checkout launches.';
+    if (!user || user.location_required) return;
+    identityStart.disabled = busy || !enabled || !consent.checked ||
+      !['not_started', 'requires_input'].includes(identityState);
+    if (storageError) {
+      message(`Checkout storage is unavailable: ${storageError.message}`, true);
       return;
     }
-    message('Signed in. Review your checkout below.');
+    let pending;
     try {
-      identityState = (await api.identity.check()).status;
+      pending = checkout.read(user.user_id);
     } catch (error) {
-      identityState = null;
-      message(`Could not check identity verification: ${error.message}`, true);
+      message(error.message, true);
+      return;
     }
-  } catch (error) {
-    message(error.message || 'Could not sign in. Please try again.', true);
-  } finally {
-    busy = false;
-    render();
-    if (user?.location_required) zipInput.focus();
+    if (pending) {
+      purchaseType = pending.purchaseType || 'membership';
+      verify.hidden = !pending.transactionId;
+      availability.textContent += ' A purchase is pending. Resume or verify the same purchase before starting another.';
+    }
+    const returnState = new URLSearchParams(location.search).get('checkout');
+    if (returnState && !pending) {
+      availability.textContent += ' No saved purchase was found for this account. Use the purchasing account and browser, or contact support before starting another purchase.';
+    }
+    start.textContent = pending ? 'Resume Stripe checkout' : 'Continue to Stripe';
+    start.disabled = busy || !enabled || identityState !== 'verified' ||
+      pending?.provider === 'internal' || (purchaseType === 'token_top_up' && !user.membership_active) ||
+      returnState === 'success' || (Boolean(returnState) && !pending) ||
+      (!pending && purchaseType === 'membership' && user.membership_active);
   }
-});
 
-locationForm.addEventListener('submit', async event => {
-  event.preventDefault();
-  if (!user || busy) return;
-  busy = true;
-  render();
-  message('Saving your ZIP-code area...');
-  try {
-    await api.profile.setLocation(zipInput.value);
-    user.location_required = false;
-    zipInput.value = '';
-    message('ZIP-code setup complete.');
+  async function checkIdentity() {
+    if (!user || user.location_required || busy) return;
+    const request = generation;
+    busy = true;
+    render();
     try {
-      identityState = (await api.identity.check()).status;
+      const result = await api.identity.check();
+      if (request !== generation) return;
+      identityState = result.status;
+      const current = (await api.auth.me()).user;
+      if (request !== generation) return;
+      user = current;
+      await onUserChange(current);
     } catch (error) {
-      message(`ZIP-code setup complete. Could not check identity verification: ${error.message}`, true);
+      if (request === generation) {
+        identityState = null;
+        message(`Could not check verification: ${error.message}`, true);
+      }
+    } finally {
+      if (request === generation) {
+        busy = false;
+        render();
+      }
     }
-  } catch (error) {
-    message(error.message || 'Could not save your ZIP-code area.', true);
-  } finally {
-    busy = false;
-    render();
   }
-});
 
-authSwitch.addEventListener('click', () => setMode(mode === 'login' ? 'register' : 'login'));
-signOut.addEventListener('click', () => {
-  api.setToken(null);
-  user = null;
-  identityState = null;
-  zipInput.value = '';
-  message('Signed out. Any pending checkout remains saved on this browser.');
-  render();
-});
-
-identityStart.addEventListener('click', async () => {
-  if (!user || busy || identityStart.disabled) return;
-  busy = true;
-  render();
-  message('Preparing your identity verification…');
-  try {
-    const result = await api.identity.start({
-      identity_consent: identityConsent.checked,
-      consent_version: identityConsentVersion
-    });
-    const url = new URL(result.url);
-    if (url.protocol !== 'https:' || url.hostname !== 'verify.stripe.com' ||
-        url.port || url.username || url.password) throw new Error('Identity provider returned an untrusted link.');
-    location.assign(url.href);
-  } catch (error) {
-    message(error.message || 'Could not start identity verification.', true);
-    busy = false;
+  consent.addEventListener('change', render);
+  identityCheck.addEventListener('click', checkIdentity);
+  identityStart.addEventListener('click', async () => {
+    if (identityStart.disabled || busy) return;
+    const request = generation;
+    busy = true;
     render();
-  }
-});
-
-identityCheck.addEventListener('click', async () => {
-  if (!user || busy) return;
-  busy = true;
-  render();
-  message('Checking verification with the server…');
-  try {
-    identityState = (await api.identity.check()).status;
-    message(identityState === 'verified' ? 'Identity and age verified.' : 'Verification is not yet complete.');
-  } catch (error) {
-    identityState = null;
-    message(error.message || 'Could not check verification.', true);
-  } finally {
-    busy = false;
-    render();
-  }
-});
-
-start.addEventListener('click', async () => {
-  if (!enabled || !user || busy || start.disabled) return;
-  busy = true;
-  render();
-  message('Preparing your secure checkout…');
-  try {
-    const url = await checkout.start(user.user_id);
-    location.assign(url);
-  } catch (error) {
-    message(`${error.message} If a purchase was started, its key is retained for a safe retry.`, true);
-    busy = false;
-    render();
-  }
-});
-
-verify.addEventListener('click', async () => {
-  if (!user || busy) return;
-  busy = true;
-  render();
-  message('Checking payment with the server…');
-  try {
-    await checkout.verify(user.user_id);
-    returnState = null;
-    const url = new URL(location.href);
-    url.searchParams.delete('checkout');
-    history.replaceState(null, '', url);
-    message('Payment verified. Your membership and tokens have been credited.');
+    message('Preparing your identity verification...');
     try {
-      user = (await api.auth.me()).user;
-    } catch {
-      message('Payment verified. Sign in again to refresh your membership status.');
+      const result = await api.identity.start({
+        identity_consent: consent.checked, consent_version: consentVersion
+      });
+      if (request !== generation) return;
+      const url = new URL(result.url);
+      if (url.protocol !== 'https:' || url.hostname !== 'verify.stripe.com' ||
+          url.port || url.username || url.password) throw new Error('Untrusted identity provider link.');
+      location.assign(url.href);
+    } catch (error) {
+      if (request === generation) message(error.message, true);
+    } finally {
+      if (request === generation) { busy = false; render(); }
     }
-  } catch (error) {
-    message(`${error.message} Payment has not been confirmed here; check again later or contact support.`, true);
-  } finally {
-    busy = false;
-    render();
-  }
-});
-
-try {
-  checkout = createMembershipCheckout({
-    api, storage: window.localStorage, locks: navigator.locks,
-    randomUUID: () => crypto.randomUUID()
   });
-  setMode('login');
-  if (returnState === 'success') message('Sign in with the purchasing account to verify your payment.');
-  if (returnState === 'cancel') message('Sign in with the purchasing account to resume or check your purchase.');
-  render();
-} catch (error) {
-  form.hidden = true;
-  availability.textContent = 'Checkout is unavailable in this browser.';
-  message(`Could not access checkout storage: ${error.message}`, true);
+  start.addEventListener('click', async () => {
+    if (start.disabled || busy) return;
+    const request = generation;
+    busy = true;
+    render();
+    message('Preparing your secure checkout...');
+    try {
+      const url = await checkout.start(user.user_id, purchaseType, () => request === generation);
+      if (request === generation) location.assign(url);
+    } catch (error) {
+      if (request === generation) message(`${error.message} Your purchase key is retained for a safe retry.`, true);
+    } finally {
+      if (request === generation) { busy = false; render(); }
+    }
+  });
+  verify.addEventListener('click', async () => {
+    if (verify.disabled || busy || !user) return;
+    const request = generation;
+    busy = true;
+    render();
+    message('Checking payment with the server...');
+    try {
+      await checkout.verify(user.user_id, () => request === generation);
+      if (request !== generation) return;
+      const current = (await api.auth.me()).user;
+      if (request !== generation) return;
+      const url = new URL(location.href);
+      url.searchParams.delete('checkout');
+      url.searchParams.delete('identity');
+      history.replaceState(null, '', url);
+      user = current;
+      message('Payment verified. Your balance and membership have been refreshed.');
+      await onUserChange(current);
+      if (current.membership_active && current.identity_verified) panel.hidden = true;
+    } catch (error) {
+      if (request === generation) message(`Could not finish payment verification: ${error.message} Check again or contact support.`, true);
+    } finally {
+      if (request === generation) { busy = false; render(); }
+    }
+  });
+  close.addEventListener('click', () => { panel.hidden = true; });
+
+  return {
+    reset() {
+      generation++;
+      user = null;
+      identityState = null;
+      busy = false;
+      consent.checked = false;
+      panel.hidden = true;
+      message('');
+      render();
+    },
+    async show(current, type = 'membership') {
+      generation++;
+      busy = false;
+      user = current;
+      purchaseType = type;
+      identityState = null;
+      consent.checked = false;
+      message('');
+      panel.hidden = false;
+      render();
+      try {
+        const pending = checkout?.read(user.user_id);
+        if (pending) purchaseType = pending.purchaseType || 'membership';
+      } catch (error) {
+        message(error.message, true);
+      }
+      render();
+      panel.scrollIntoView({ block: 'start' });
+      document.querySelector('#checkout-title').focus({ preventScroll: true });
+      await checkIdentity();
+    }
+  };
 }
