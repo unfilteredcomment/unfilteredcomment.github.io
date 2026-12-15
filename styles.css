@@ -197,3 +197,40 @@ footer p span{margin-left:10px}
 .checkout-message.is-error{color:#9c352c}
 .checkout-panel [hidden]{display:none}
 @media(max-width:850px){.checkout-layout{grid-template-columns:1fr;gap:40px}.checkout-main{padding:55px 0 75px}.checkout-panel{padding:28px}}
+[hidden]{display:none!important}
+.button-light{color:#1d211e}
+:root{--account-bg:#f6f5ee;--account-card:#fff;--account-text:#1d211e;--account-muted:#535b50;--account-border:#b4bea9;--account-input:#f6f5ee;--account-accent:#49602c;--account-error:#9c352c;--account-success:#3d6427}
+:root[data-theme="dark"]{color-scheme:dark;--account-bg:#242b24;--account-card:#30382f;--account-text:#f6f5ee;--account-muted:#c1c9b9;--account-border:#707d66;--account-input:#1d241d;--account-accent:#d8ee91;--account-error:#ffb5a8;--account-success:#c9e69b}
+@media(prefers-color-scheme:dark){:root[data-theme="system"]{color-scheme:dark;--account-bg:#242b24;--account-card:#30382f;--account-text:#f6f5ee;--account-muted:#c1c9b9;--account-border:#707d66;--account-input:#1d241d;--account-accent:#d8ee91;--account-error:#ffb5a8;--account-success:#c9e69b}}
+:root[data-theme="light"]{color-scheme:light}
+.account-mode :is(.hero,.ticker,#about,#how-it-works,#membership,.closing,.site-header nav,.site-header .header-link){display:none}
+.account-mode .site-header .brand{margin-right:auto}
+.account-mode .site-header,.account-mode .explore{background:var(--account-bg);color:var(--account-text)}
+.account-mode .explore{padding:44px 0 80px;min-height:80vh}
+.account-mode :is(.community-toolbar,.article-tools,.discussion-card,.comment-item,.account-checkout,#account-settings){background:var(--account-card);border-color:var(--account-border);color:var(--account-text)}
+.account-mode :is(.community-eyebrow,.discussion-toggle){color:var(--account-accent)}
+.account-mode :is(.account-status,.discussion-status,.form-message,.comment-content,.discussion-excerpt,.source-link,.auth-form label,.comment-form label){color:var(--account-text)}
+.account-mode :is(.form-note,.discussion-byline,.comment-byline,.comment-cost,.empty-comments,.membership-gate){color:var(--account-muted)}
+.account-mode .form-message.is-error{color:var(--account-error)}
+.account-mode .form-message.is-success{color:var(--account-success)}
+.account-mode :is(input,textarea,select){background:var(--account-input);color:var(--account-text);border-color:var(--account-border)}
+.account-mode :is(.comments-area,#article-submit-form,#location-form){border-color:var(--account-border)}
+.dashboard-welcome{display:flex;align-items:center;justify-content:space-between;gap:28px;margin:36px 0 24px}
+.dashboard-welcome h2{font-size:clamp(34px,4vw,52px);margin-bottom:14px}
+.dashboard-welcome p{line-height:1.6;margin-bottom:0}
+.wallet-summary{padding:20px;border:1px solid var(--account-border);min-width:180px;color:var(--account-muted);font-size:13px}
+.wallet-summary strong{display:block;color:var(--account-text);font-size:22px}
+.account-menu{display:flex;flex-wrap:wrap;gap:12px;margin:24px 0 32px;width:auto;overflow:visible}
+.account-menu a,.account-menu button{padding:12px 16px;border:1px solid var(--account-border);background:var(--account-card);color:var(--account-text);font:inherit;text-decoration:none;cursor:pointer}
+.account-menu a:hover,.account-menu button:hover{border-color:var(--account-accent)}
+#account-settings,.account-checkout{padding:26px;margin:24px 0;border:1px solid var(--account-border)}
+#theme-form{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+#theme-form select,.feed-sort select{padding:12px;font:inherit;border:1px solid var(--account-border)}
+.feed-sort{display:grid;gap:6px;margin-left:auto;font-size:13px}
+.account-checkout h3{margin:18px 0}
+.account-checkout p{line-height:1.7}
+.account-checkout .identity-consent{display:flex;gap:12px;align-items:flex-start;font-size:13px;line-height:1.6;margin:22px 0}
+.identity-consent input{flex:none;margin-top:4px}
+.setup-steps{display:flex;flex-wrap:wrap;gap:12px 34px;padding-left:22px;color:var(--account-muted);font-size:13px;line-height:1.6}
+.account-mode :is(a,button,input,textarea,select):focus-visible{outline:2px solid var(--account-accent);outline-offset:3px}
+@media(max-width:600px){.dashboard-welcome{align-items:stretch;flex-direction:column}.account-menu{gap:8px}.account-menu a,.account-menu button{flex:1;min-width:140px;text-align:center}.discussion-heading{flex-wrap:wrap}.feed-sort{margin-left:0}#account-settings,.account-checkout{padding:20px}}

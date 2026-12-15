@@ -32,7 +32,7 @@ test('checkout preserves the same purchase key across failures and reloads', asy
     throw new Error('network timeout');
   };
   await assert.rejects(f.checkout.start('42'), /timeout/);
-  assert.deepEqual(f.checkout.read('42'), { key: 'purchase-key' });
+  assert.deepEqual(f.checkout.read('42'), { key: 'purchase-key', purchaseType: 'membership' });
   f.api.transactions.create = create;
   const afterReload = createMembershipCheckout(f.options);
   assert.equal(await afterReload.start('42'), 'https://checkout.stripe.com/c/pay/test');
@@ -40,7 +40,7 @@ test('checkout preserves the same purchase key across failures and reloads', asy
     { body: { purchase_type: 'membership' }, key: 'purchase-key' },
     { body: { purchase_type: 'membership' }, key: 'purchase-key' }
   ]);
-  assert.deepEqual(afterReload.read('42'), { key: 'purchase-key', transactionId: '123', provider: 'stripe' });
+  assert.deepEqual(afterReload.read('42'), { key: 'purchase-key', purchaseType: 'membership', transactionId: '123', provider: 'stripe' });
   assert.equal(afterReload.read('43'), null);
 });
 
@@ -101,4 +101,34 @@ test('missing browser coordination, storage failures, and invalid saved data fai
   f.values.set('unfilteredcomment:membership-checkout:42', '{invalid');
   await assert.rejects(f.checkout.start('42'), /invalid/);
   assert.equal(f.calls.length, 0);
+});
+
+test('token top-ups retain their plan and cannot replace a pending membership purchase', async () => {
+  const f = fixture();
+  await f.checkout.start('42', 'token_top_up');
+  assert.equal(f.calls[0].body.purchase_type, 'token_top_up');
+  await f.checkout.start('42', 'token_top_up');
+  assert.equal(f.calls[1].key, f.calls[0].key);
+  assert.equal(f.checkout.read('42').purchaseType, 'token_top_up');
+  await assert.rejects(f.checkout.start('42', 'membership'), /different purchase/);
+  assert.equal(f.calls.length, 2);
+  f.values.set('unfilteredcomment:membership-checkout:43', JSON.stringify({ key: 'legacy-membership' }));
+  await assert.rejects(f.checkout.start('43', 'token_top_up'), /different purchase/);
+  await f.checkout.start('43');
+  assert.equal(f.calls[2].body.purchase_type, 'membership');
+  await assert.rejects(f.checkout.start('44', 'invalid'), /Invalid purchase type/);
+});
+
+test('switching accounts while preparing checkout cannot create a purchase for the new session', async () => {
+  const f = fixture();
+  let current = true;
+  const provider = f.api.transactions.provider;
+  f.api.transactions.provider = async () => {
+    current = false;
+    return provider();
+  };
+  await assert.rejects(f.checkout.start('42', 'membership', () => current), /account changed/);
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.checkout.read('42'), null);
+  await assert.rejects(f.checkout.verify('42', () => false), /account changed/);
 });

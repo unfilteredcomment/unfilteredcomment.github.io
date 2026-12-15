@@ -10,10 +10,11 @@ HTTP is permitted for development.
 import { createApiClient } from './api-client.mjs';
 
 const api = createApiClient('https://YOUR-API-ORIGIN');
-const { posts } = await api.posts.list();
 const session = await api.auth.login({ email, password });
 api.setToken(session.token);
 if (session.user.location_required) await api.profile.setLocation(userEnteredZip);
+// After identity verification and membership setup:
+const { posts } = await api.posts.list();
 const balance = await api.wallet.balance();
 
 // Keep this key with the action and reuse it for retries of the same request.
@@ -37,10 +38,12 @@ On first sign-in, a valid self-reported U.S. ZIP code is mandatory before using
 account features. This also applies to existing accounts without saved areas.
 Registration/login and `auth.me()` expose `user.location_required`; the API rejects
 other authenticated features with 403 and `code: "location_required"` until setup
-is complete. Both the home page and membership page provide the required form,
-including for accounts not yet verified by Stripe. A returning user with a saved
-area is not asked again. Discussions require sign-in, identity/age verification,
-and completed ZIP setup; the public landing page does not load or display discussions.
+is complete. The homepage provides the form even for accounts not yet verified
+by Stripe. Saving it hides the ZIP form and opens the identity/membership step
+without another sign-in. ZIP setup is self-reported location, not identity verification.
+A returning user with a saved area is not asked again. This website's dashboard and
+discussion feed require active membership, identity/age verification, and completed
+ZIP setup; the public landing page does not load or display discussions.
 Direct discussion links wait until those requirements are met. Signing out clears
 discussion cards, and late responses from the previous session are ignored.
 
@@ -77,7 +80,8 @@ are saved, not the ZIP, and none are exposed alongside comments. Location is
 self-reported, can be updated but not cleared, and is never imported from Stripe ID documents or used
 as proof of residence. Filtering uses authors' current saved areas.
 
-Deploy the companion API and its migrations (location, overlap alarms) before deploying this website.
+Deploy the companion API and its migrations (including `20261215000000_account_theme`)
+before deploying this website.
 No Stripe configuration or additional identity-document fields are needed.
 
 The client holds the bearer token in memory only. Never put API, database or
@@ -108,9 +112,32 @@ page navigation. Comment creation requires an active membership and token balanc
 The API's `WEBSITE_ORIGIN` setting must match the published site origin exactly
 for browser CORS.
 
+Both pages apply a restrictive Content Security Policy and a `no-referrer`
+policy. The policy permits the production API origin and local development
+origins. If a test deployment uses a different API origin, add that exact origin
+to `connect-src` in `index.html` on the test deployment.
+
+## Account homepage and preferences
+
+Completed members are taken directly to the account homepage on login, with their
+token balance, discussion feed, token top-up and Settings menu. Settings can reopen
+the ZIP form to update the saved area; it stays hidden on normal logins.
+`profile.preferences()` reads `{ preferences: { color_theme } }`, and
+`profile.setPreferences('system' | 'light' | 'dark')` saves it to the authenticated
+account in the API, not browser-wide storage. It follows the user across devices
+and logins. Sign-out resets the visible theme and removes private discussions.
+
+The feed defaults to current discussions (newest first). Selecting Popular threads
+calls `posts.list({ sort: 'popular' })`, ordered by total comment count with newest
+post ID breaking ties. Both modes return `comment_count` and `next_before`; pass
+the same sort when loading the next page. Counts and ranking can change as new
+comments arrive. Feed cards open discussions directly without article searching.
+
 ## Membership checkout
 
-`membership.html` signs in or registers an account, starts Stripe's hosted
+`membership.html` now redirects to the account homepage, preserving checkout and
+identity return parameters. `membership.js` manages inline checkout in `index.html`;
+setup, checkout and the dashboard share an in-memory session. It starts Stripe's hosted
 identity-document and matching-selfie verification, and checks the result with
 the API. Before each session start or resume, the user must affirm the displayed
 versioned consent checkbox. A user must be verified as at least 21 and have an
@@ -120,7 +147,10 @@ processes them. An administrator reviews the source images in Stripe's
 restricted Dashboard and records an approval or rejection through the API.
 Verification sessions are not enabled by the website until the launch switch is
 enabled. After verification and portrait approval, the page creates the fixed
-`membership` purchase through the API. It redirects only to Stripe's hosted
+`membership` purchase through the API ($25 with 3,000 tokens). Active members can
+choose Buy more tokens for a fixed `token_top_up` purchase ($20 with 2,500 tokens).
+A pending purchase must be resumed or verified before starting a different plan.
+It redirects only to Stripe's hosted
 checkout, never collects payment details, and asks the user to sign in again
 after returning. It verifies the saved transaction with the API; a return URL
 alone never means payment succeeded. The same browser retains a purchase key and
@@ -132,7 +162,8 @@ If the saved record is missing, expired, or cannot be reconciled, contact the
 operator before starting another purchase. Internal-provider purchases do not
 have a browser checkout flow and require operator reconciliation.
 
-Checkout is **disabled by default** by the `membership-checkout-enabled` meta tag.
+Checkout is **disabled by default** by the `membership-checkout-enabled` meta tag
+in `index.html`.
 Do not enable it for real payments until the API's session-bound portrait
 review and the identity, age, and privacy-consent controls are verified and the
 privacy notice and consent wording are approved.

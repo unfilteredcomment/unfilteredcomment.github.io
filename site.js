@@ -1,4 +1,7 @@
 import { ApiError, createApiClient } from './api-client.mjs';
+import { safeExternalUrl } from './url-safety.mjs';
+import { accountStep, applyTheme } from './account.mjs';
+import { initializeMembership } from './membership.js';
 
 const api = createApiClient(document.querySelector('meta[name="api-origin"]').content);
 const authForm = document.querySelector('#auth-form');
@@ -26,8 +29,70 @@ const locationForm = document.querySelector('#location-form');
 const locationMessage = document.querySelector('#location-message');
 const state = {
   authMode: 'login', user: null, posts: [], nextBefore: null, loadingMore: false,
-  location: null, search: null, session: 0, searchVersion: 0
+  location: null, search: null, session: 0, searchVersion: 0, feedVersion: 0, sort: 'recent'
 };
+const dashboard = document.querySelector('#account-dashboard');
+const settings = document.querySelector('#account-settings');
+const settingsMessage = document.querySelector('#settings-message');
+const themeSelect = document.querySelector('#color-theme');
+const membership = initializeMembership({ api, onUserChange: async user => {
+  state.user = user;
+  updateAccountView();
+  if (accountStep(user) === 'home') {
+    await Promise.all([loadDashboard(), loadDiscussions().then(openLinkedDiscussion)]);
+  }
+} });
+
+function updateAccountView() {
+  const step = accountStep(state.user);
+  const home = step === 'home';
+  document.querySelector('.site-header .brand').href = step === 'guest' ? '#top' : '#account-home';
+  document.body.classList.toggle('account-mode', step !== 'guest');
+  document.querySelector('#community-intro').hidden = step !== 'guest';
+  dashboard.hidden = !home;
+  locationForm.hidden = step !== 'location';
+  document.querySelector('#article-search-tools').hidden = !home;
+  articleTools.hidden = !home && step !== 'location';
+  if (!state.user) return;
+  const suffix = step === 'location' ? 'Save your ZIP-code area to continue account setup.'
+    : step === 'membership' ? 'Next: verify identity and confirm paid membership.'
+      : 'Your membership is active. Join a discussion below.';
+  accountStatus.textContent = `Signed in as ${state.user.username}. ${suffix}`;
+  document.querySelector('#dashboard-title').textContent = `Welcome, ${state.user.username}.`;
+  document.querySelector('#dashboard-summary').textContent = state.user.membership_expires_at
+    ? `Membership active through ${formatDate(state.user.membership_expires_at)}.`
+    : 'Your membership is active.';
+  renderDiscussions();
+}
+
+async function loadDashboard() {
+  const session = state.session;
+  message(document.querySelector('#dashboard-message'), '');
+  document.querySelector('#wallet-balance').textContent = 'Loading...';
+  await Promise.all([
+    (async () => {
+      try {
+        const { preferences } = await api.profile.preferences();
+        if (session !== state.session) return;
+        applyTheme(preferences.color_theme);
+        themeSelect.value = preferences.color_theme;
+      } catch (error) {
+        if (session === state.session) message(settingsMessage, `Could not load your saved theme: ${errorText(error)}`, 'error');
+      }
+    })(),
+    (async () => {
+      try {
+        const wallet = await api.wallet.balance();
+        if (session === state.session) document.querySelector('#wallet-balance').textContent = `${wallet.token_balance} tokens`;
+      } catch (error) {
+        if (session === state.session) {
+          document.querySelector('#wallet-balance').textContent = 'Unavailable';
+          message(document.querySelector('#dashboard-message'), `Could not load your balance: ${errorText(error)}`, 'error');
+        }
+      }
+    })()
+  ]);
+}
 
 function message(element, value, kind = '') {
   element.textContent = value;
@@ -79,6 +144,13 @@ function updateAccount() {
   state.posts = [];
   state.nextBefore = null;
   state.loadingMore = false;
+  state.feedVersion++;
+  membership.reset();
+  settings.hidden = true;
+  document.querySelector('#settings-button').setAttribute('aria-expanded', 'false');
+  message(settingsMessage, '');
+  applyTheme('system');
+  themeSelect.value = 'system';
   loadMoreButton.hidden = true;
   message(discussionStatus, '');
   resetSearch();
@@ -102,7 +174,8 @@ function updateAccount() {
     if (!state.user.identity_verified) accountStatus.textContent += ' Complete identity verification on the membership page to access discussions.';
   }
   renderDiscussions();
-  if (!articleTools.hidden) loadLocation();
+  updateAccountView();
+  if (signedIn) loadLocation();
 }
 
 function resetSearch() {
@@ -122,9 +195,14 @@ function locationSummary() {
 function updateLocationGate() {
   const required = !state.location;
   state.user.location_required = required;
-  document.querySelector('#article-search-tools').hidden = required || !state.user.identity_verified;
-  renderDiscussions();
-  if (canReadDiscussions()) loadDiscussions().then(openLinkedDiscussion);
+  updateAccountView();
+  if (canReadDiscussions()) {
+    loadDashboard();
+    loadDiscussions().then(openLinkedDiscussion);
+    if (new URLSearchParams(location.search).has('checkout')) membership.show(state.user);
+  } else if (!required) {
+    membership.show(state.user);
+  }
   if (required) {
     document.querySelector('#location-zip').focus();
     locationForm.scrollIntoView({ block: 'center' });
@@ -140,7 +218,11 @@ async function loadLocation() {
     message(locationMessage, locationSummary());
     updateLocationGate();
   } catch (error) {
-    if (session === state.session) message(locationMessage, errorText(error), 'error');
+    if (session === state.session) {
+      articleTools.hidden = false;
+      locationForm.hidden = false;
+      message(locationMessage, `Could not load your location: ${errorText(error)} Save it below or sign in again.`, 'error');
+    }
   }
 }
 
@@ -276,7 +358,9 @@ async function submitAuth(event) {
     password: String(data.get('password'))
   };
   if (state.authMode === 'register') credentials.username = String(data.get('username')).trim();
+  if (authSubmit.disabled) return;
   authSubmit.disabled = true;
+  switchAuthMode.disabled = true;
   message(authMessage, state.authMode === 'register' ? 'Creating your account…' : 'Signing in…');
   try {
     const result = state.authMode === 'register'
@@ -284,12 +368,15 @@ async function submitAuth(event) {
       : await api.auth.login(credentials);
     api.setToken(result.token);
     state.user = result.user;
+    authForm.reset();
     updateAccount();
-    message(accountStatus, `Signed in as ${state.user.username}.`, 'success');
+    if (!/^#post=/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}#account-home`);
+    document.querySelector('#account-home').scrollIntoView({ block: 'start' });
   } catch (error) {
     message(authMessage, errorText(error), 'error');
   } finally {
     authSubmit.disabled = false;
+    switchAuthMode.disabled = false;
   }
 }
 
@@ -405,10 +492,16 @@ function discussionCard(post) {
   meta.append(document.createTextNode(`Shared by ${post.user.username}`));
   const date = formatDate(post.created_at);
   if (date) meta.append(document.createTextNode(` · ${date}`));
-  const source = post.source_url ? element('a', 'source-link', post.source_url)
-    : element('p', 'discussion-excerpt', post.content.slice(0, 500));
-  if (post.source_url) {
-    source.href = post.source_url;
+  if (Number.isSafeInteger(post.comment_count)) {
+    meta.append(document.createTextNode(` · ${post.comment_count} comments`));
+  }
+  const sourceUrl = safeExternalUrl(post.source_url);
+  const sourceText = typeof post.source_url === 'string' && post.source_url
+    ? post.source_url : String(post.content || '');
+  const source = sourceUrl ? element('a', 'source-link', post.source_url)
+    : element('p', 'discussion-excerpt', sourceText.slice(0, 500));
+  if (sourceUrl) {
+    source.href = sourceUrl;
     source.target = '_blank';
     source.rel = 'noopener noreferrer';
     source.setAttribute('aria-label', `Open source article shared by ${post.user.username}`);
@@ -465,7 +558,7 @@ function discussionCard(post) {
 }
 
 function canReadDiscussions() {
-  return Boolean(state.user?.identity_verified && state.location && !state.user.location_required);
+  return accountStep(state.user) === 'home' && Boolean(state.location);
 }
 
 function renderDiscussions() {
@@ -477,13 +570,16 @@ async function loadDiscussions({ append = false } = {}) {
   const button = loadMoreButton;
   if (!canReadDiscussions() || state.loadingMore) return;
   const session = state.session;
+  const version = state.feedVersion;
   state.loadingMore = true;
   button.disabled = true;
   message(discussionStatus, append ? 'Loading more discussions…' : 'Loading discussions…');
   try {
-    const result = await api.posts.list(append && state.nextBefore ? { before: state.nextBefore } : {});
-    if (session !== state.session || !canReadDiscussions()) return;
-    state.posts = append ? [...state.posts, ...result.posts] : result.posts;
+    const result = await api.posts.list({ sort: state.sort, ...(append && state.nextBefore ? { before: state.nextBefore } : {}) });
+    if (session !== state.session || version !== state.feedVersion || !canReadDiscussions()) return;
+    state.posts = append
+      ? [...state.posts, ...result.posts.filter(post => !state.posts.some(item => item.post_id === post.post_id))]
+      : result.posts;
     state.nextBefore = result.next_before;
     renderDiscussions();
     button.hidden = !state.nextBefore;
@@ -491,11 +587,11 @@ async function loadDiscussions({ append = false } = {}) {
       ? `${state.posts.length} discussion${state.posts.length === 1 ? '' : 's'} loaded.`
       : 'No discussions yet.');
   } catch (error) {
-    if (session === state.session && canReadDiscussions()) {
+    if (session === state.session && version === state.feedVersion && canReadDiscussions()) {
       message(discussionStatus, `Could not load discussions: ${errorText(error)}`, 'error');
     }
   } finally {
-    if (session === state.session) {
+    if (session === state.session && version === state.feedVersion) {
       state.loadingMore = false;
       button.disabled = false;
     }
@@ -523,6 +619,43 @@ locationForm.addEventListener('submit', event => {
 });
 document.querySelector('#refresh-discussions').addEventListener('click', () => loadDiscussions());
 loadMoreButton.addEventListener('click', () => loadDiscussions({ append: true }));
+document.querySelector('#feed-sort').addEventListener('change', event => {
+  state.sort = event.target.value;
+  state.feedVersion++;
+  state.loadingMore = false;
+  state.posts = [];
+  state.nextBefore = null;
+  loadMoreButton.hidden = true;
+  renderDiscussions();
+  loadDiscussions();
+});
+document.querySelector('#settings-button').addEventListener('click', event => {
+  settings.hidden = !settings.hidden;
+  event.currentTarget.setAttribute('aria-expanded', String(!settings.hidden));
+});
+document.querySelector('#edit-location-button').addEventListener('click', () => {
+  articleTools.hidden = false;
+  locationForm.hidden = false;
+  document.querySelector('#location-zip').focus();
+});
+document.querySelector('#buy-tokens-button').addEventListener('click', () => membership.show(state.user, 'token_top_up'));
+document.querySelector('#theme-form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const session = state.session;
+  const button = event.currentTarget.querySelector('button');
+  button.disabled = true;
+  message(settingsMessage, 'Saving your theme...');
+  try {
+    const { preferences } = await api.profile.setPreferences(themeSelect.value);
+    if (session !== state.session) return;
+    applyTheme(preferences.color_theme);
+    message(settingsMessage, 'Theme saved to your account.', 'success');
+  } catch (error) {
+    if (session === state.session) message(settingsMessage, errorText(error), 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function openLinkedDiscussion() {
   if (!canReadDiscussions()) return;
@@ -535,3 +668,11 @@ async function openLinkedDiscussion() {
   }
 }
 window.addEventListener('hashchange', openLinkedDiscussion);
+const entry = new URLSearchParams(location.search);
+if (entry.has('membership') || entry.has('checkout') || entry.has('identity') ||
+    location.hash === '#account-home') {
+  openAuthForm('login');
+  document.querySelector('#account-home').scrollIntoView({ block: 'start' });
+  if (entry.has('checkout')) message(authMessage, 'Sign in with the purchasing account to verify or resume your payment.');
+  else if (entry.has('identity')) message(authMessage, 'Sign in to check verification and continue account setup.');
+}

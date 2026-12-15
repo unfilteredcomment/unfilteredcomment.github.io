@@ -68,7 +68,6 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
   const write = (method, path, body, idempotencyKey) =>
     request(path, { method, body, idempotencyKey });
   const publicGet = path => request(path, { authenticated: false });
-  const page = (name, value) => value === undefined ? '' : `?${name}=${id(value)}`;
 
   return {
     setToken,
@@ -86,7 +85,13 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
       check: () => write('POST', '/api/identity/check', {})
     },
     posts: {
-      list: ({ before } = {}) => get(`/api/posts/${page('before', before)}`),
+      list: ({ before, sort = 'recent' } = {}) => {
+        if (!['recent', 'popular'].includes(sort)) throw new TypeError('Invalid discussion sort');
+        const query = new URLSearchParams();
+        if (before !== undefined) query.set('before', id(before));
+        if (sort !== 'recent') query.set('sort', sort);
+        return get(`/api/posts/${query.size ? `?${query}` : ''}`);
+      },
       get: postId => get(`/api/posts/${id(postId)}`),
       search: body => write('POST', '/api/posts/search', body),
       comments: (postId, { after, scope = 'all' } = {}) => {
@@ -125,6 +130,8 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
     },
     profile: {
       get: () => get('/api/profile/'),
+      preferences: () => get('/api/profile/preferences'),
+      setPreferences: color_theme => write('PATCH', '/api/profile/preferences', { color_theme }),
       location: () => get('/api/profile/location'),
       setLocation: zip_code => write('PATCH', '/api/profile/location', { zip_code }),
       setDisplayName: display_name => write('PATCH', '/api/profile/display-name', { display_name })
