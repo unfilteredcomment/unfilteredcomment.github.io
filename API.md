@@ -59,10 +59,36 @@ await api.profile.setLocation('10001'); // required first-sign-in setup; can als
 await api.posts.comments('123', { scope: 'county' });
 ```
 
-Matching compares normalized URLs and literal, case/whitespace-normalized text
-containment (including Unicode compatibility normalization). The API does not fetch
+Matching compares normalized URLs and literal, case/whitespace-normalized submitted-text
+containment (including Unicode compatibility normalization). Matching does not fetch
 remote articles: legacy URL-only submissions and non-overlapping excerpts cannot be
 matched by unseen text. Paste as much article text as possible.
+
+### Saved source records
+
+After duplicate preflight, new submissions capture their public source once, outside
+the database transaction; the transaction rechecks duplicates before insertion.
+`posts.archive(postId)` retrieves the persisted reader text, an extractive main-points
+summary, capture timestamp, original/resolved URLs, text SHA-256, status, and sanitized
+static HTML. Opening the reader, listening, downloading, and viewing the snapshot
+never fetch the original source again. Archives follow merged discussion links and
+are inaccessible for removed posts. Older posts without archives return an explicit 404.
+
+Discussion cards lazily load **Read, listen, or view saved source**. Members can read
+or download a UTF-8 `.txt` file, listen to main points or saved text with pause/resume/stop,
+and view/download a sandboxed frozen HTML snapshot. Speech uses the device/browser
+engine, which may depend on its own network service; audio files are not stored.
+Unsupported browsers still provide text. Playback stops on sign-out or feed replacement.
+
+Snapshots are text-focused structural records, not pixel-identical screenshots:
+scripts, styles, images, forms, embeds, and external requests are removed. A source
+must respond within 8 seconds, use a public HTTP(S) address on a standard port, and
+fit the 2 MiB response, 100,000-character reader, 4 MiB expanded record, and 256 KiB compressed archive limits.
+Capture does not bypass login, paywalls, or JavaScript requirements.
+`archive.status` is `captured`, `submitted_text` (no URL), or `unavailable` (capture failed).
+Failed capture preserves submitted text with an explicit limitation, not a purported
+page snapshot. Creation returns `archive_status` and `archive_error` for this notice.
+Deploy the API and its archive-column migration before this website.
 
 Excerpts that partially overlap another article (at least 11 consecutive distinctive
 words in common, without one containing the other) are still accepted, but `search`
