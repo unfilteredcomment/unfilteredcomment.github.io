@@ -49,8 +49,8 @@ h1 em,h2 em{font-weight:400;color:#738c48}
 .art-stamp span{font-size:17px}
 .art-bottom{position:absolute;bottom:20px;right:24px;font-size:8px}
 .ticker{background:var(--ink);color:#e5e9d8}
-.ticker-inner{display:flex;justify-content:space-between;gap:20px;padding:20px 0;font-size:10px;letter-spacing:.15em;font-weight:700}
-.ticker-inner span:nth-child(even){color:var(--lime);font-size:15px}
+.ticker-inner{display:flex;justify-content:space-between;align-items:center;width:min(calc(100% - clamp(2rem,5vw,5rem)),100rem);gap:clamp(.5rem,1vw,2rem);padding:clamp(1.25rem,2vw,2rem) 0;font-size:clamp(1rem,.65rem + .8vw,2rem);letter-spacing:.1em;font-weight:700;line-height:1.5}
+.ticker-inner span:nth-child(even){color:var(--lime);font-size:1.25em}
 .section{padding:115px 0}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:100px}
 .section-label{color:#738c48;margin-bottom:27px}
@@ -248,3 +248,8 @@ footer p span{margin-left:10px}
 .source-record .text-button { margin: .5rem 1rem .5rem 0; }
 .source-reader-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: 32rem; overflow-y: auto; }
 .source-record iframe { width: 100%; height: 32rem; border: 1px solid currentColor; background: white; }
+@media(max-width:850px){
+  .ticker-inner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;font-size:clamp(1rem,.75rem + 1vw,1.25rem);letter-spacing:.08em;text-align:center}
+  .ticker-inner span:nth-child(even){display:none}
+  .ticker-inner span:nth-child(odd){display:block;overflow-wrap:anywhere}
+}
