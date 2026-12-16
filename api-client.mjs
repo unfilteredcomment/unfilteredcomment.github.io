@@ -105,6 +105,7 @@ export function createApiClient(origin, { token = null, fetch: fetchImpl = globa
         return get(`/api/posts/${query.size ? `?${query}` : ''}`);
       },
       get: postId => get(`/api/posts/${id(postId)}`),
+      archive: postId => get(`/api/posts/${id(postId)}/archive`),
       search: body => write('POST', '/api/posts/search', body),
       comments: (postId, { after, scope = 'all' } = {}) => {
         if (!['county', 'state', 'region', 'country', 'all'].includes(scope)) {

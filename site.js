@@ -3,6 +3,7 @@ import { safeExternalUrl } from './url-safety.mjs';
 import { accountStep, applyTheme } from './account.mjs';
 import { initializeMembership } from './membership.js';
 import { createTokenActions } from './token-actions.mjs';
+import { sourceRecord, stopReadAloud } from './source-record.mjs';
 
 const api = createApiClient(document.querySelector('meta[name="api-origin"]').content);
 const authForm = document.querySelector('#auth-form');
@@ -145,6 +146,7 @@ function openAuthForm(mode) {
 }
 
 function updateAccount() {
+  stopReadAloud();
   state.session++;
   tokenActions.reset();
   state.approvedComments.clear();
@@ -337,7 +339,9 @@ async function submitArticle(event) {
     if (session !== state.session) return;
     resetSearch();
     await openDiscussion(result.post.post_id);
-    message(articleMessage, postedText(result), 'success');
+    const archiveNotice = result.archive_status === 'unavailable'
+      ? ` The original page could not be captured: ${result.archive_error}. Your submitted text is saved.` : '';
+    message(articleMessage, postedText(result) + archiveNotice, 'success');
   } catch (error) {
     if (session !== state.session) return;
     if (error instanceof ApiError && error.status === 409 && error.body.existing_post_id) {
@@ -688,7 +692,11 @@ function discussionCard(post) {
     }
   });
   header.append(meta, source);
-  card.append(header, commentsButton, commentsArea);
+  const session = state.session;
+  card.append(header, sourceRecord({
+    postId: post.post_id, load: id => api.posts.archive(id),
+    isCurrent: () => session === state.session && canReadDiscussions()
+  }), commentsButton, commentsArea);
   addRemovalForm(post.post_id, card);
   return card;
 }
@@ -698,6 +706,7 @@ function canReadDiscussions() {
 }
 
 function renderDiscussions() {
+  stopReadAloud();
   discussionSection.hidden = !canReadDiscussions();
   discussionList.replaceChildren(...(canReadDiscussions() ? state.posts.map(discussionCard) : []));
 }

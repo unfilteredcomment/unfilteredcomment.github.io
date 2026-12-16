@@ -18,6 +18,7 @@ test('public calls omit credentials and authenticated calls require a token', as
   assert.equal(calls[0].headers.Authorization, undefined);
   await assert.rejects(api.posts.list(), /Authentication token required/);
   await assert.rejects(api.posts.get('123'), /Authentication token required/);
+  await assert.rejects(api.posts.archive('123'), /Authentication token required/);
   await assert.rejects(api.posts.comments('123'), /Authentication token required/);
   await assert.rejects(api.wallet.balance(), /Authentication token required/);
   api.setToken('session-token');
@@ -52,6 +53,9 @@ test('routes encode valid IDs and reject unsafe or imprecise inputs', async () =
   api.setToken('session-token');
   await api.posts.comments('123', { after: '456' });
   assert.equal(calls[0].url, 'https://api.example.com/api/posts/123/comments?after=456');
+  await api.posts.archive('123');
+  assert.equal(calls[1].url, 'https://api.example.com/api/posts/123/archive');
+  assert.throws(() => api.posts.archive('../admin'), /IDs/);
   assert.throws(() => api.posts.comments('../admin'), /IDs/);
   assert.throws(() => api.posts.comments(123), /IDs/);
   assert.throws(() => createApiClient('http://api.example.com'), /HTTPS/);

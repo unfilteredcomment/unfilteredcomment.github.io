@@ -243,3 +243,8 @@ footer p span{margin-left:10px}
 .setup-steps{display:flex;flex-wrap:wrap;gap:12px 34px;padding-left:22px;color:var(--account-muted);font-size:13px;line-height:1.6}
 .account-mode :is(a,button,input,textarea,select):focus-visible{outline:2px solid var(--account-accent);outline-offset:3px}
 @media(max-width:600px){.dashboard-welcome{align-items:stretch;flex-direction:column}.account-menu{gap:8px}.account-menu a,.account-menu button{flex:1;min-width:140px;text-align:center}.discussion-heading{flex-wrap:wrap}.feed-sort{margin-left:0}#account-settings,.account-checkout{padding:20px}}
+.source-record { margin-block: 1rem; }
+.source-record summary { cursor: pointer; padding-block: .5rem; }
+.source-record .text-button { margin: .5rem 1rem .5rem 0; }
+.source-reader-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; max-height: 32rem; overflow-y: auto; }
+.source-record iframe { width: 100%; height: 32rem; border: 1px solid currentColor; background: white; }
